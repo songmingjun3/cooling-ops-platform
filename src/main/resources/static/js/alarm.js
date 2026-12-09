@@ -18,7 +18,11 @@
         alarms: [],
         handlingId: null,
         editingThresholdId: null,
-        thresholds: []
+        thresholds: [],
+        /* 已勾选的告警主键：id -> true，翻页/改筛选时清空 */
+        selected: {},
+        /* true 表示处理弹窗处于批量模式，提交走批量接口 */
+        batchMode: false
     };
 
     /** 告警列表请求序号，避免并发响应互相覆盖 */
@@ -38,7 +42,7 @@
         params.set('pageSize', state.pageSize);
 
         var tbody = App.$('alarmTbody');
-        tbody.innerHTML = '<tr><td colspan="8" class="empty">加载中…</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="empty">加载中…</td></tr>';
         var seq = ++listSeq;
         request('/api/alarms?' + params.toString())
             .then(function (page) {
@@ -56,7 +60,7 @@
                 if (err.stale || seq !== listSeq) {
                     return;
                 }
-                tbody.innerHTML = '<tr><td colspan="8" class="empty">' + escapeHtml(err.message) + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="empty">' + escapeHtml(err.message) + '</td></tr>';
                 toast(err.message, 'error');
             });
     }
@@ -64,14 +68,23 @@
     function renderAlarmRows(list) {
         var tbody = App.$('alarmTbody');
         if (!list || list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无告警记录</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="empty">暂无告警记录</td></tr>';
+            syncSelection();
             return;
         }
         tbody.innerHTML = list.map(function (a) {
+            // 待处理给「处理」按钮；已处理给「查看」，用于回看处理人与处理意见
             var action = a.canHandle === true
                 ? '<button class="btn btn-sm btn-primary" data-alarm-handle="' + escapeHtml(a.id) + '">处理</button>'
-                : '<span class="hint">' + escapeHtml(dash(a.handler)) + '</span>';
-            return '<tr>'
+                : '<button class="btn btn-sm" data-alarm-view="' + escapeHtml(a.id) + '">查看</button>';
+            var checked = state.selected[a.id] === true;
+            // 已处理或无权处理的告警不可勾选，避免批量提交后才发现被跳过
+            var box = '<input type="checkbox" class="alarm-check" data-alarm-check="' + escapeHtml(a.id) + '"'
+                + (a.canHandle === true ? '' : ' disabled title="该告警已处理或无权处理"')
+                + (checked ? ' checked' : '')
+                + ' aria-label="选择告警 ' + escapeHtml(a.alarmNo) + '">';
+            return '<tr' + (checked ? ' class="row-selected"' : '') + '>'
+                + '<td class="col-check">' + box + '</td>'
                 + '<td class="mono">' + escapeHtml(a.alarmNo) + '</td>'
                 + '<td><div class="cell-main">' + escapeHtml(a.deviceName) + '</div>'
                 + '<div class="cell-sub mono">' + escapeHtml(a.deviceId) + '</div></td>'
@@ -85,6 +98,36 @@
                 + '<td class="col-actions">' + action + '</td>'
                 + '</tr>';
         }).join('');
+        syncSelection();
+    }
+
+    /* ------------------------------ 批量选择 ------------------------------ */
+
+    function selectedIds() {
+        return Object.keys(state.selected).map(Number);
+    }
+
+    /** 同步「已选 N 条」提示、批量按钮可用性与表头全选/半选状态 */
+    function syncSelection() {
+        var count = selectedIds().length;
+        App.$('alarmSelectedInfo').textContent = count === 0 ? '未选择告警' : '已选 ' + count + ' 条';
+        App.$('btnBatchHandle').disabled = count === 0 || !App.canUseApp();
+
+        var selectable = document.querySelectorAll('#alarmTbody .alarm-check:not(:disabled)');
+        var checked = document.querySelectorAll('#alarmTbody .alarm-check:checked');
+        var all = App.$('alarmSelectAll');
+        all.disabled = selectable.length === 0;
+        all.checked = selectable.length > 0 && checked.length === selectable.length;
+        all.indeterminate = checked.length > 0 && checked.length < selectable.length;
+    }
+
+    function clearSelection() {
+        state.selected = {};
+        Array.prototype.forEach.call(document.querySelectorAll('#alarmTbody .alarm-check'), function (box) {
+            box.checked = false;
+            box.closest('tr').classList.remove('row-selected');
+        });
+        syncSelection();
     }
 
     function renderAlarmPager(page) {
@@ -103,14 +146,67 @@
             return;
         }
         state.handlingId = alarm.id;
+        state.batchMode = false;
+        App.$('handleModalTitle').textContent = '处理告警';
         App.$('handleAlarmInfo').textContent = '告警编号：' + (alarm.alarmNo || alarm.id) + '。系统将记录当前账号为处理人。';
         App.$('hMeasure').value = '';
         App.$('handleModal').classList.remove('hidden');
         App.$('hMeasure').focus();
     }
 
+    /** 已处理告警的处理意见回看：只读弹窗，不提供再次处理入口 */
+    function openAlarmDetail(alarm) {
+        if (!alarm) {
+            return;
+        }
+        var handled = alarm.status === 'HANDLED';
+        var fields = [
+            ['告警编号', alarm.alarmNo],
+            ['设备', alarm.deviceName + '（' + alarm.deviceId + '）'],
+            ['参数', alarm.paramName],
+            ['实际值 / 阈值', (alarm.actualValue === null ? '-' : alarm.actualValue.toFixed(1))
+                + ' / ' + (alarm.thresholdValue === null ? '-' : alarm.thresholdValue.toFixed(1))],
+            ['告警级别', alarm.alarmLevelLabel],
+            ['触发时间', alarm.triggerTime],
+            ['处理状态', alarm.statusLabel],
+            ['处理人', handled ? dash(alarm.handler) : '-'],
+            ['处理时间', handled ? dash(alarm.handleTime) : '-']
+        ];
+        var info = fields.map(function (pair) {
+            return '<div class="info-item"><span class="k">' + escapeHtml(pair[0]) + '</span>'
+                + '<span class="v">' + escapeHtml(dash(pair[1])) + '</span></div>';
+        }).join('');
+        var measure = handled
+            ? '<div class="alarm-measure">' + escapeHtml(dash(alarm.handleMeasure)) + '</div>'
+            : '<p class="empty">该告警尚未处理，暂无处理意见。</p>';
+        App.$('alarmDetailBody').innerHTML =
+            '<div class="detail-section"><h4>告警信息</h4><div class="info-grid">' + info + '</div></div>'
+            + '<div class="detail-section"><h4>处理意见</h4>' + measure + '</div>';
+        App.$('alarmDetailModal').classList.remove('hidden');
+    }
+
+    /** 打开批量处理弹窗：复用单条处理弹窗，只是提示文案与提交接口不同 */
+    function openBatchHandle() {
+        var ids = selectedIds();
+        if (ids.length === 0 || !App.canUseApp()) {
+            return;
+        }
+        state.batchMode = true;
+        state.handlingId = null;
+        App.$('handleModalTitle').textContent = '批量处理告警';
+        App.$('handleAlarmInfo').textContent = '已选择 ' + ids.length
+            + ' 条告警，将统一记录当前账号为处理人并写入同一条处理措施。';
+        App.$('hMeasure').value = '';
+        App.$('handleModal').classList.remove('hidden');
+        App.$('hMeasure').focus();
+    }
+
     function submitHandle() {
-        if (state.handlingId === null || !App.canUseApp()) {
+        var batch = state.batchMode === true;
+        if (!batch && state.handlingId === null) {
+            return;
+        }
+        if (!App.canUseApp()) {
             return;
         }
         var measure = App.$('hMeasure').value.trim();
@@ -118,12 +214,27 @@
             toast('请填写处理措施', 'error');
             return;
         }
-        request('/api/alarms/' + encodeURIComponent(state.handlingId) + '/handle', {
-            method: 'PATCH',
-            body: JSON.stringify({measure: measure})
-        }).then(function () {
+        var ids = batch ? selectedIds() : null;
+        if (batch && ids.length === 0) {
+            toast('请先勾选需要处理的告警', 'error');
+            return;
+        }
+        var url = batch
+            ? '/api/alarms/batch-handle'
+            : '/api/alarms/' + encodeURIComponent(state.handlingId) + '/handle';
+        request(url, {
+            method: batch ? 'POST' : 'PATCH',
+            body: JSON.stringify(batch ? {ids: ids, measure: measure} : {measure: measure})
+        }).then(function (result) {
             App.closeModal(App.$('handleModal'));
-            toast('告警已处理', 'success');
+            if (batch) {
+                var skipped = result && result.skipped ? result.skipped : 0;
+                toast('已处理 ' + (result ? result.handled : ids.length) + ' 条'
+                    + (skipped > 0 ? '，跳过 ' + skipped + ' 条（已处理或无权处理）' : ''), 'success');
+                clearSelection();
+            } else {
+                toast('告警已处理', 'success');
+            }
             // 由 notifyChange 广播，告警页与总览页各自刷新，避免重复请求
             App.notifyChange();
         }).catch(function (err) {
@@ -257,16 +368,54 @@
     function bind() {
         App.$('qAlarmStatus').addEventListener('change', function () {
             state.pageNum = 1;
+            clearSelection();
             loadAlarms();
         });
         App.$('qAlarmLevel').addEventListener('change', function () {
             state.pageNum = 1;
+            clearSelection();
             loadAlarms();
         });
         App.$('btnRefreshAlarm').addEventListener('click', loadAlarms);
         App.$('btnSubmitHandle').addEventListener('click', submitHandle);
+        App.$('btnBatchHandle').addEventListener('click', openBatchHandle);
+
+        /* 单行勾选：事件委托到 tbody，翻页重绘后无需重新绑定 */
+        App.$('alarmTbody').addEventListener('change', function (e) {
+            var box = e.target.closest('.alarm-check');
+            if (!box) {
+                return;
+            }
+            var id = box.getAttribute('data-alarm-check');
+            if (box.checked) {
+                state.selected[id] = true;
+            } else {
+                delete state.selected[id];
+            }
+            box.closest('tr').classList.toggle('row-selected', box.checked);
+            syncSelection();
+        });
+
+        /* 全选只作用于本页可勾选的告警（已处理/无权限的置灰项不参与） */
+        App.$('alarmSelectAll').addEventListener('change', function () {
+            var checked = this.checked;
+            Array.prototype.forEach.call(
+                document.querySelectorAll('#alarmTbody .alarm-check:not(:disabled)'),
+                function (box) {
+                    box.checked = checked;
+                    var id = box.getAttribute('data-alarm-check');
+                    if (checked) {
+                        state.selected[id] = true;
+                    } else {
+                        delete state.selected[id];
+                    }
+                    box.closest('tr').classList.toggle('row-selected', checked);
+                });
+            syncSelection();
+        });
         App.$('handleModal').addEventListener('modal:closed', function () {
             state.handlingId = null;
+            state.batchMode = false;
             App.$('hMeasure').value = '';
         });
         App.$('btnAddThreshold').addEventListener('click', function () {
@@ -290,6 +439,7 @@
                 return;
             }
             state.pageNum += btn.getAttribute('data-apage') === 'next' ? 1 : -1;
+            clearSelection();
             loadAlarms();
         });
 
@@ -300,6 +450,13 @@
                     return String(item.id) === handleBtn.dataset.alarmHandle;
                 });
                 openHandle(alarm);
+                return;
+            }
+            var viewBtn = e.target.closest('[data-alarm-view]');
+            if (viewBtn) {
+                openAlarmDetail(state.alarms.find(function (item) {
+                    return String(item.id) === viewBtn.dataset.alarmView;
+                }));
                 return;
             }
             if (!App.isAdmin()) {

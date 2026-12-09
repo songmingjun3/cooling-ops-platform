@@ -32,7 +32,7 @@
     --violet: #7c4ddb;
 
     /* 侧栏 */
-    --sidebar-w: 248px;
+    --sidebar-w: 208px;
     --sidebar-bg-a: #0c1a2c;
     --sidebar-bg-b: #102941;
 
@@ -121,7 +121,7 @@ h1, h2, h3, h4 {
     width: var(--sidebar-w);
     display: flex;
     flex-direction: column;
-    padding: 20px 14px 16px;
+    padding: 18px 12px 14px;
     color: #dce8f7;
     background:
         radial-gradient(120% 60% at 0% 0%, rgba(26, 111, 224, .30), transparent 60%),
@@ -149,7 +149,7 @@ h1, h2, h3, h4 {
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 4px 8px 20px;
+    padding: 2px 6px 14px;
 }
 
 .logo-mark {
@@ -204,9 +204,9 @@ h1, h2, h3, h4 {
     align-items: center;
     gap: 11px;
     width: 100%;
-    padding: 10px 13px;
+    padding: 9px 11px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 9px;
     background: transparent;
     color: rgba(220, 232, 247, .68);
     font-size: 13.5px;
@@ -276,37 +276,98 @@ h1, h2, h3, h4 {
     box-shadow: 0 0 0 3px rgba(224, 68, 63, .18);
 }
 
-.sidebar-foot {
+/*
+ * 侧栏底部账号区：姓名与角色徽标同行，下方是两个上下排列的操作按钮。
+ * margin-top:auto 把它推到侧栏底部，导航再多也不会把账号区顶出视口。
+ */
+.sidebar-account {
     position: relative;
     margin-top: auto;
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 11px;
     border-radius: 11px;
-    background: rgba(255, 255, 255, .05);
-    border: 1px solid rgba(255, 255, 255, .07);
-    font-size: 12px;
-    color: rgba(220, 232, 247, .72);
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
 }
 
-.sidebar-foot .foot-text {
+/* 姓名占剩余宽度并省略，角色徽标按内容定宽，永远贴在同一行右侧 */
+.sidebar-account .account-identity {
+    display: flex;
+    /* 必须显式声明行方向：基类 .account-identity 是纵向排列，不写会继续沿用 column */
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.sidebar-account .account-identity strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-account .account-role {
+    flex: 0 0 auto;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #cfe4ff;
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .14);
+    white-space: nowrap;
+}
+
+/* 两个操作各占一行，避免在 220px 宽度里被压缩成并排的小按钮 */
+.sidebar-account .account-actions {
     display: flex;
     flex-direction: column;
-    line-height: 1.4;
+    gap: 6px;
+}
+
+/* 深色底上的次级按钮：白色描边 + 半透明填充，与主区域按钮区分 */
+.sidebar-account .btn {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 30px;
+    min-width: 0;
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+    color: #dbe9f8;
+    background: rgba(255, 255, 255, .08);
+    border-color: rgba(255, 255, 255, .16);
+    box-shadow: none;
+}
+
+.sidebar-account .btn-icon {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+}
+
+.sidebar-account .btn-label {
     overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.sidebar-foot strong {
-    font-weight: 500;
-    color: #d9e9fb;
-    white-space: nowrap;
+.sidebar-account .btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .18);
+    border-color: rgba(255, 255, 255, .26);
 }
 
-.sidebar-foot small {
-    font-size: 10.5px;
-    color: rgba(220, 232, 247, .45);
-    white-space: nowrap;
+.sidebar-account .btn:focus-visible {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .22);
 }
 
 .pulse {
@@ -2156,13 +2217,23 @@ select {
     margin-top: 12px;
 }
 
-.header-right,
-.account-bar {
+.header-right {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-width: 0;
+}
+
+/* 采集周期徽标：绿色呼吸点表示采集任务在跑，与右侧“数据更新于”成组 */
+.header-cycle {
+    padding-left: 12px;
+}
+
+.header-cycle .pulse {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
 }
 
 .account-identity {
@@ -2206,8 +2277,7 @@ select {
     }
 
     .logo-text,
-    .tab-text,
-    .sidebar-foot .foot-text {
+    .tab-text {
         display: none;
     }
 
@@ -2232,9 +2302,27 @@ select {
         box-shadow: 0 0 0 2px var(--sidebar-bg-a);
     }
 
-    .sidebar-foot {
-        justify-content: center;
-        padding: 10px;
+    /* 侧栏收成图标条后，账号区只留角色色点和图标按钮，文字换行会撑破 76px */
+    .sidebar-account {
+        width: 100%;
+        align-items: center;
+        padding: 8px 6px;
+        gap: 6px;
+    }
+
+    .sidebar-account .account-identity,
+    .sidebar-account .btn-label {
+        display: none;
+    }
+
+    .sidebar-account .account-role {
+        align-self: center;
+        padding: 1px 6px;
+        font-size: 10.5px;
+    }
+
+    .sidebar-account .btn {
+        padding: 0;
     }
 
     .app-header {
@@ -2284,8 +2372,9 @@ select {
         width: auto;
         height: auto;
         flex-direction: row;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 10px;
+        gap: 8px 10px;
         padding: 10px 12px;
         overflow-x: auto;
     }
@@ -2296,9 +2385,37 @@ select {
     }
 
     .sidebar::before,
-    .logo,
-    .sidebar-foot {
+    .logo {
         display: none;
+    }
+
+    /* 窄屏侧栏变成顶栏：账号区独占一行，避免与导航按钮抢宽度 */
+    .sidebar-account {
+        flex: 1 1 100%;
+        flex-direction: row;
+        align-items: center;
+        margin-top: 0;
+        padding: 7px 10px;
+        gap: 8px;
+    }
+
+    .sidebar-account .account-identity {
+        min-width: 0;
+    }
+
+    /* 顶栏里账号区靠右，按钮仍保持上下两行，与侧栏形态一致 */
+    .sidebar-account .account-actions {
+        width: auto;
+        margin-left: auto;
+    }
+
+    .sidebar-account .btn {
+        width: auto;
+        padding: 0 12px;
+    }
+
+    .sidebar-account .btn-label {
+        display: inline;
     }
 
     .tabs {
@@ -2391,13 +2508,9 @@ select {
         width: 100%;
     }
 
-    .account-bar {
-        order: -1;
-        width: 100%;
-    }
-
-    .account-bar .btn {
-        min-height: 38px;
+    .header-right .header-meta {
+        flex: 1 1 auto;
+        justify-content: center;
     }
 
     .container {
@@ -2487,4 +2600,94 @@ select {
         animation-iteration-count: 1 !important;
         transition-duration: .01ms !important;
     }
+}
+
+/* =====================================================================
+   运行监控 · 采集周期配置
+   ===================================================================== */
+
+/*
+ * 采集周期表单：输入框与按钮同一行，错误提示独占一行。
+ * 用 flex-wrap 而不是 grid，窄屏时按钮自然折到下一行，不需要额外断点。
+ */
+.acq-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+    margin-top: 12px;
+}
+
+.acq-form .field {
+    min-width: 150px;
+    flex: 0 1 180px;
+}
+
+.acq-form input {
+    height: 38px;
+}
+
+.acq-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 1px;
+}
+
+.acq-form .form-error,
+.acq-form .form-success {
+    flex: 1 1 100%;
+    margin: 0;
+}
+
+/* 保存成功的反馈：与 .form-error 同构，换成绿色语义 */
+.form-success {
+    padding: 8px 12px;
+    border-left: 3px solid var(--ok);
+    border-radius: 5px;
+    background: #eefaf3;
+    color: #157347;
+    overflow-wrap: anywhere;
+}
+
+/* =====================================================================
+   告警列表 · 批量勾选
+   ===================================================================== */
+
+.col-check {
+    width: 42px;
+    text-align: center;
+}
+
+.col-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.col-check input[type="checkbox"]:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+/* 勾选中的行整行浅蓝底，便于在长表里确认选中范围 */
+.data-table tr.row-selected td {
+    background: var(--primary-soft);
+}
+
+/* 告警处理意见：独立底色块，保留换行，长文本不撑破弹窗 */
+.alarm-measure {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    background: var(--surface);
+    line-height: 1.75;
+    font-size: 13.5px;
+    color: var(--text-mid);
+    white-space: pre-wrap;
+    word-break: break-word;
 }

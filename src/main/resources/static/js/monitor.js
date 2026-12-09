@@ -15,6 +15,85 @@
     };
     var loadSeq = 0;
 
+    /* 采集周期配置：saved 为服务端当前生效值，min/max 由后端下发，前端不硬编码范围 */
+    var acq = {saved: 3, min: 1, max: 300};
+    var acqLoaded = false;
+
+    function acqMessage(message, type) {
+        var el = App.$('acqMessage');
+        el.textContent = message || '';
+        el.className = message
+            ? (type === 'success' ? 'form-success' : 'form-error')
+            : 'form-error hidden';
+    }
+
+    /** 把服务端配置渲染到输入框、页头徽标与各处提示文案 */
+    function applyAcq(cfg) {
+        acq.saved = cfg.intervalSeconds;
+        acq.min = cfg.minSeconds;
+        acq.max = cfg.maxSeconds;
+        var input = App.$('acqInterval');
+        input.min = cfg.minSeconds;
+        input.max = cfg.maxSeconds;
+        input.value = cfg.intervalSeconds;
+        input.disabled = !App.isAdmin();
+        App.$('acqCurrent').textContent = '当前生效 ' + cfg.intervalSeconds + ' 秒';
+        App.$('acqHint').textContent = '允许 ' + cfg.minSeconds + ' ~ ' + cfg.maxSeconds
+            + ' 秒的整数，保存后立即对后续采集生效';
+        App.$('headerCycleText').textContent = '采集周期 ' + cfg.intervalSeconds + ' 秒';
+        App.$('monitorCycleHint').textContent = '采集周期 ' + cfg.intervalSeconds
+            + ' 秒，仅运行中的设备参与采集';
+    }
+
+    function loadAcq() {
+        request('/api/monitor/acquisition')
+            .then(function (cfg) {
+                acqLoaded = true;
+                applyAcq(cfg);
+                acqMessage('');
+            })
+            .catch(function (err) {
+                if (!err.stale) {
+                    acqMessage(err.message);
+                }
+            });
+    }
+
+    function saveAcq(event) {
+        event.preventDefault();
+        var input = App.$('acqInterval');
+        var raw = String(input.value == null ? '' : input.value).trim();
+        if (!/^\d+$/.test(raw)) {
+            acqMessage('采集周期必须是整数秒，请勿输入小数、空格或其它字符');
+            input.focus();
+            return;
+        }
+        var seconds = Number(raw);
+        if (seconds < acq.min || seconds > acq.max) {
+            acqMessage('采集周期需在 ' + acq.min + ' ~ ' + acq.max + ' 秒之间');
+            input.focus();
+            return;
+        }
+        var button = App.$('btnSaveAcq');
+        button.disabled = true;
+        acqMessage('');
+        request('/api/monitor/acquisition', {
+            method: 'PUT',
+            body: JSON.stringify({intervalSeconds: seconds})
+        }).then(function (cfg) {
+            applyAcq(cfg);
+            acqMessage('采集周期已更新为 ' + cfg.intervalSeconds + ' 秒，后续采集按新周期执行', 'success');
+            toast('采集周期已更新为 ' + cfg.intervalSeconds + ' 秒', 'success');
+        }).catch(function (err) {
+            if (!err.stale) {
+                acqMessage(err.message);
+                toast(err.message, 'error');
+            }
+        }).then(function () {
+            button.disabled = false;
+        });
+    }
+
     function statusBadge(status, label) {
         return '<span class="badge badge-' + escapeHtml(status) + '">' + escapeHtml(label || status) + '</span>';
     }
@@ -124,6 +203,7 @@
 
         App.$('btnRefreshMonitor').addEventListener('click', load);
         App.$('btnCollect').addEventListener('click', collectOnce);
+        App.$('acqForm').addEventListener('submit', saveAcq);
 
         document.addEventListener('click', function (e) {
             var target = e.target.closest('[data-mact]');
@@ -135,9 +215,16 @@
 
         document.addEventListener('session:cleared', function () {
             loadSeq++;
+            acqLoaded = false;
+            acqMessage('');
             App.$('monitorCards').textContent = '';
         });
         document.addEventListener('tab:shown', function (e) {
+            // 首次进入任意页签先取一次周期，保证页头徽标与真实配置一致；
+            // 之后每次进入运行监控都重新读取，避免多窗口改配置后显示过期。
+            if (!acqLoaded || e.detail === 'monitor') {
+                loadAcq();
+            }
             if (e.detail === 'monitor') {
                 load();
             }

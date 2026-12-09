@@ -22,7 +22,6 @@
     function showLogin(message) {
         App.setUser(null);
         $('signedInName').textContent = '';
-        $('signedInUsername').textContent = '';
         $('signedInRole').textContent = '';
         delete $('signedInRole').dataset.role;
         $('passwordAccount').textContent = '';
@@ -70,8 +69,8 @@
             throw new Error('未能获取有效的账号信息，请重新登录');
         }
         App.setUser(user);
+        // 侧栏只显示一行身份：优先显示名，没有显示名时回落到登录名
         $('signedInName').textContent = user.displayName || user.username;
-        $('signedInUsername').textContent = user.username;
         $('signedInRole').textContent = App.ROLE_LABEL[user.role];
         $('signedInRole').dataset.role = user.role;
         $('loginForm').reset();

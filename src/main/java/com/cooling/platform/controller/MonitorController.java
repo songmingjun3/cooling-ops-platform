@@ -2,17 +2,24 @@ package com.cooling.platform.controller;
 
 import com.cooling.platform.common.enums.DeviceType;
 import com.cooling.platform.common.response.Result;
+import com.cooling.platform.dto.AcquisitionConfigDTO;
+import com.cooling.platform.service.AcquisitionConfigService;
 import com.cooling.platform.service.MonitorService;
+import com.cooling.platform.vo.AcquisitionConfigVO;
 import com.cooling.platform.vo.CollectResultVO;
 import com.cooling.platform.vo.DeviceDetailVO;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.validation.Valid;
 import java.util.List;
 
 /**
@@ -28,13 +35,17 @@ public class MonitorController {
 
     private final MonitorService monitorService;
 
+    private final AcquisitionConfigService acquisitionConfigService;
+
     /**
      * 构造控制器。
      *
-     * @param monitorService 监控业务接口
+     * @param monitorService         监控业务接口
+     * @param acquisitionConfigService 采集周期配置业务接口
      */
-    public MonitorController(MonitorService monitorService) {
+    public MonitorController(MonitorService monitorService, AcquisitionConfigService acquisitionConfigService) {
         this.monitorService = monitorService;
+        this.acquisitionConfigService = acquisitionConfigService;
     }
 
     /**
@@ -91,5 +102,26 @@ public class MonitorController {
     @PostMapping("/collect")
     public Result<CollectResultVO> collect() {
         return Result.ok(monitorService.collectManually());
+    }
+
+    /**
+     * 查看当前采集周期配置（MM-05）。
+     *
+     * @return 当前周期与允许区间
+     */
+    @GetMapping("/acquisition")
+    public Result<AcquisitionConfigVO> acquisitionConfig() {
+        return Result.ok(acquisitionConfigService.current());
+    }
+
+    /**
+     * 修改采集周期（MM-05）：保存后立即对后续采集生效，仅管理员可操作。
+     *
+     * @param body 新周期（秒）
+     * @return 保存后的配置
+     */
+    @PutMapping(value = "/acquisition", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Result<AcquisitionConfigVO> updateAcquisitionConfig(@Valid @RequestBody AcquisitionConfigDTO body) {
+        return Result.ok(acquisitionConfigService.update(body));
     }
 }

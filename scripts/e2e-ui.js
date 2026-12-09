@@ -924,8 +924,73 @@ async function main() {
 
         await shot('final-dashboard');
 
-        /* ==================== I. 账号开通与只读角色 ==================== */
-        section('I 账号开通与只读角色');
+        /* ==================== I. 采集周期与告警批量处理 ==================== */
+        section('I 采集周期与告警批量处理');
+
+        await openTab('monitor');
+        await waitFor('__t.q("#acqInterval") && __t.q("#acqInterval").value !== ""', 8000);
+
+        const acqOrder = await js(`(function () {
+            var acqCard = __t.q('#acqForm').closest('.card');
+            var typeCard = __t.q('#monitorTypes').closest('.card');
+            return {acqTop: acqCard.getBoundingClientRect().top,
+                    typeTop: typeCard.getBoundingClientRect().top};
+        })()`);
+        record('I1 采集周期栏位于设备类型栏上方', acqOrder.acqTop < acqOrder.typeTop,
+            '采集周期 y=' + Math.round(acqOrder.acqTop) + ' / 设备类型 y=' + Math.round(acqOrder.typeTop));
+
+        const intervalBefore = await js('__t.q("#acqInterval").value');
+        const headerBefore = await js('__t.text("#headerCycleText")');
+        record('I2 输入框当前值与页头徽标一致',
+            intervalBefore !== '' && headerBefore.indexOf(intervalBefore + ' 秒') >= 0,
+            '输入框 ' + intervalBefore + ' 秒 / 页头 ' + headerBefore);
+
+        await js('__t.setVal("#acqInterval", "5")');
+        await js('__t.click("#btnSaveAcq")');
+        const acqSaved = await waitFor('/更新为 5 秒/.test(__t.text("#acqMessage") || "")', 8000);
+        record('I3 保存采集周期后给出成功反馈', acqSaved === true, await js('__t.text("#acqMessage")'));
+
+        const headerAfter = await waitFor('__t.text("#headerCycleText").indexOf("5 秒") >= 0', 4000);
+        record('I4 保存后页头采集周期同步', headerAfter === true, await js('__t.text("#headerCycleText")'));
+
+        await js('__t.setVal("#acqInterval", "999")');
+        await js('__t.click("#btnSaveAcq")');
+        const acqRejected = await waitFor('/1 ~ 300/.test(__t.text("#acqMessage") || "")', 4000);
+        record('I5 越界周期被前端拦截', acqRejected === true, await js('__t.text("#acqMessage")'));
+
+        await js('__t.setVal("#acqInterval", ' + JSON.stringify(intervalBefore) + ')');
+        await js('__t.click("#btnSaveAcq")');
+        await waitFor('/更新为 ' + intervalBefore + ' 秒/.test(__t.text("#acqMessage") || "")', 6000);
+
+        await openTab('alarm');
+        await waitFor('__t.count("#alarmTbody .alarm-check") >= 0', 8000);
+        let selectable = await js('__t.count("#alarmTbody .alarm-check:not(:disabled)")');
+        if (!selectable) {
+            // 待处理告警可能已被前面的接口测试处理完，这里补采一次再验证批量流程
+            await js('__t.click("#btnCollect")');
+            await waitFor('__t.count("#alarmTbody .alarm-check:not(:disabled)") > 0', 12000);
+            selectable = await js('__t.count("#alarmTbody .alarm-check:not(:disabled)")');
+        }
+        await js('__t.click("#alarmSelectAll")');
+        const selInfo = await js('__t.text("#alarmSelectedInfo")');
+        record('I6 全选后提示已选条数', new RegExp('已选 ' + selectable + ' 条').test(selInfo),
+            selInfo + ' / 可勾选 ' + selectable + ' 条');
+
+        await js('__t.click("#btnBatchHandle")');
+        await waitFor('__t.visible("#handleModal")', 4000);
+        const batchTitle = await js('__t.text("#handleModalTitle")');
+        record('I7 批量处理弹窗切换标题', batchTitle === '批量处理告警', batchTitle);
+
+        await js('__t.setVal("#hMeasure", "界面批量处理验证")');
+        await js('__t.click("#btnSubmitHandle")');
+        const batchDone = await waitFor('/已处理 \\d+ 条/.test(__t.text("#toast") || "")', 8000);
+        record('I8 批量提交后提示处理结果', batchDone === true, await js('__t.text("#toast")'));
+
+        const cleared = await waitFor('__t.text("#alarmSelectedInfo") === "未选择告警"', 6000);
+        record('I9 批量完成后清空勾选', cleared === true, await js('__t.text("#alarmSelectedInfo")'));
+
+        /* ==================== J. 账号开通与只读角色 ==================== */
+        section('J 账号开通与只读角色');
         const suffix = randomBytes(5).toString('hex');
         const viewerName = 'ui-viewer-' + suffix;
         const temporaryPassword = randomBytes(18).toString('base64url');
@@ -939,17 +1004,17 @@ async function main() {
         await js(`__t.setVal("#uTemporaryPassword", ${JSON.stringify(temporaryPassword)})`, true);
         await js('__t.click("#btnSaveUser")');
         const createdUser = await waitFor(`__t.hasText("#usersTbody", ${JSON.stringify(viewerName)})`);
-        if (!record('I1 管理员可创建普通人员账号', createdUser === true)) {
+        if (!record('J1 管理员可创建普通人员账号', createdUser === true)) {
             throw new Error('测试账号创建失败');
         }
         await js('__t.click("#btnLogout")');
         const signedOut = await waitFor('__t.visible("#loginView") && __t.hidden("#appShell")');
-        record('I2 退出后回到登录页', signedOut === true);
+        record('J2 退出后回到登录页', signedOut === true);
         await js(`__t.setVal("#loginUsername", ${JSON.stringify(viewerName)})`);
         await js(`__t.setVal("#loginPassword", ${JSON.stringify(temporaryPassword)})`, true);
         await js('__t.click("#btnLogin")');
         const required = await waitFor('__t.visible("#passwordView") && __t.hidden("#appShell")');
-        record('I3 临时密码登录后必须先改密', required === true);
+        record('J3 临时密码登录后必须先改密', required === true);
         await js(`__t.setVal("#currentPassword", ${JSON.stringify(temporaryPassword)})`, true);
         await js(`__t.setVal("#newPassword", ${JSON.stringify(newPassword)})`, true);
         await js(`__t.setVal("#confirmPassword", ${JSON.stringify(newPassword)})`, true);
@@ -961,7 +1026,7 @@ async function main() {
         const viewer = await waitFor('__t.visible("#appShell") && __t.q("#signedInRole").dataset.role === "VIEWER"');
         await openTab('device');
         const deviceList = await js('fetch("/api/devices?pageSize=1").then(function (r) { return r.json(); })');
-        record('I4 普通人员能查看台账，但无写入、导出或用户管理入口', viewer === true
+        record('J4 普通人员能查看台账，但无写入、导出或用户管理入口', viewer === true
             && deviceList.code === 0 && deviceList.data.total > 0
             && await js('__t.hidden("#btnCreate") && __t.hidden("#btnExportDevices") && __t.hidden(\'[data-tab="users"]\')'));
     } catch (err) {

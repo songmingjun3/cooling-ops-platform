@@ -1,12 +1,14 @@
 package com.cooling.platform.service;
 
 import com.cooling.platform.common.response.PageResult;
+import com.cooling.platform.dto.AlarmBatchHandleDTO;
 import com.cooling.platform.dto.AlarmHandleDTO;
 import com.cooling.platform.dto.AlarmQueryDTO;
 import com.cooling.platform.dto.AlarmThresholdDTO;
 import com.cooling.platform.common.enums.DeviceType;
 import com.cooling.platform.entity.Device;
 import com.cooling.platform.vo.AlarmThresholdVO;
+import com.cooling.platform.vo.AlarmBatchResultVO;
 import com.cooling.platform.vo.AlarmVO;
 
 import java.util.List;
@@ -34,6 +36,14 @@ public interface AlarmService {
      * @param dto 处理信息
      */
     void handle(Long id, AlarmHandleDTO dto);
+
+    /**
+     * 批量处理告警（AM-04）：逐条校验并处理，返回成功与跳过条数。
+     *
+     * @param dto 告警主键集合与处理措施
+     * @return 批量处理结果
+     */
+    AlarmBatchResultVO batchHandle(AlarmBatchHandleDTO dto);
 
     /**
      * 查询阈值配置（AM-01）。

@@ -3,7 +3,9 @@ package com.cooling.platform.controller;
 import com.cooling.platform.common.enums.DeviceType;
 import com.cooling.platform.common.exception.BusinessException;
 import com.cooling.platform.config.JacksonConfig;
+import com.cooling.platform.service.AcquisitionConfigService;
 import com.cooling.platform.service.MonitorService;
+import com.cooling.platform.vo.AcquisitionConfigVO;
 import com.cooling.platform.vo.CollectResultVO;
 import com.cooling.platform.vo.DeviceDetailVO;
 import com.cooling.platform.vo.SensorVO;
@@ -27,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +51,9 @@ class MonitorControllerTest {
 
     @MockBean
     private MonitorService monitorService;
+
+    @MockBean
+    private AcquisitionConfigService acquisitionConfigService;
 
     private static SensorVO sensor(String key, String name, double value) {
         SensorVO vo = new SensorVO();
@@ -187,5 +193,60 @@ class MonitorControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray())
                 .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    private static AcquisitionConfigVO config(int seconds) {
+        AcquisitionConfigVO vo = new AcquisitionConfigVO();
+        vo.setIntervalSeconds(seconds);
+        vo.setMinSeconds(1);
+        vo.setMaxSeconds(300);
+        vo.setEnabled(true);
+        vo.setUpdateTime("2026-12-09 16:38:55");
+        return vo;
+    }
+
+    @Test
+    @DisplayName("MM-05 查询采集周期返回当前值与允许区间")
+    void shouldReturnAcquisitionConfig() throws Exception {
+        when(acquisitionConfigService.current()).thenReturn(config(5));
+
+        mockMvc.perform(get("/api/monitor/acquisition"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.intervalSeconds").value(5))
+                .andExpect(jsonPath("$.data.minSeconds").value(1))
+                .andExpect(jsonPath("$.data.maxSeconds").value(300))
+                .andExpect(jsonPath("$.data.enabled").value(true));
+    }
+
+    @Test
+    @DisplayName("MM-05 修改采集周期后回传保存结果")
+    void shouldUpdateAcquisitionConfig() throws Exception {
+        when(acquisitionConfigService.update(org.mockito.ArgumentMatchers.any())).thenReturn(config(10));
+
+        mockMvc.perform(put("/api/monitor/acquisition")
+                        .contentType("application/json")
+                        .content("{\"intervalSeconds\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.intervalSeconds").value(10));
+    }
+
+    @Test
+    @DisplayName("MM-05 采集周期越界返回 400 与中文提示")
+    void shouldRejectOutOfRangeInterval() throws Exception {
+        mockMvc.perform(put("/api/monitor/acquisition")
+                        .contentType("application/json")
+                        .content("{\"intervalSeconds\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("MM-05 采集周期非数字返回 400")
+    void shouldRejectNonNumericInterval() throws Exception {
+        mockMvc.perform(put("/api/monitor/acquisition")
+                        .contentType("application/json")
+                        .content("{\"intervalSeconds\":\"abc\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
     }
 }

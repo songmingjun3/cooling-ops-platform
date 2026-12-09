@@ -7,6 +7,7 @@ import com.cooling.platform.common.enums.CompareOp;
 import com.cooling.platform.common.enums.DeviceType;
 import com.cooling.platform.common.exception.BusinessException;
 import com.cooling.platform.common.response.PageResult;
+import com.cooling.platform.dto.AlarmBatchHandleDTO;
 import com.cooling.platform.dto.AlarmHandleDTO;
 import com.cooling.platform.dto.AlarmQueryDTO;
 import com.cooling.platform.dto.AlarmThresholdDTO;
@@ -24,6 +25,7 @@ import com.cooling.platform.security.CurrentUser;
 import com.cooling.platform.security.SecurityAudit;
 import com.cooling.platform.service.AlarmService;
 import com.cooling.platform.service.BusinessAccess;
+import com.cooling.platform.vo.AlarmBatchResultVO;
 import com.cooling.platform.vo.AlarmThresholdVO;
 import com.cooling.platform.vo.AlarmVO;
 import lombok.extern.slf4j.Slf4j;
@@ -35,8 +37,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 告警管理业务实现。
@@ -125,6 +129,52 @@ public class AlarmServiceImpl implements AlarmService {
 
         audit.success("ALARM_HANDLE", alarm.getAlarmNo());
         log.info("告警处理完成: alarmNo={}, handler={}", alarm.getAlarmNo(), actor.getUsername());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AlarmBatchResultVO batchHandle(AlarmBatchHandleDTO dto) {
+        CurrentUser actor = BusinessAccess.requireWriter();
+        String measure = dto.getMeasure().trim();
+        // 同一主键只处理一次，避免前端重复勾选导致计数虚高
+        Set<Long> ids = new LinkedHashSet<>(dto.getIds());
+        LocalDateTime now = LocalDateTime.now();
+        int handled = 0;
+        int skipped = 0;
+        for (Long id : ids) {
+            Alarm alarm = alarmMapper.selectById(id);
+            boolean allowed = alarm != null
+                    && AlarmStatus.UNHANDLED == alarm.getStatus()
+                    && (actor.isAdmin() || actor.getId().equals(alarm.getDeviceCreatorUserId()));
+            if (!allowed) {
+                // 已处理、无权限或已被他人抢先处理：跳过但不阻断整批
+                skipped++;
+                continue;
+            }
+            if (alarmMapper.updateHandle(id, actor.getUsername(), now, measure) == 0) {
+                skipped++;
+                continue;
+            }
+            AlarmLog logEntry = new AlarmLog();
+            logEntry.setAlarmNo(alarm.getAlarmNo());
+            logEntry.setAction("HANDLE");
+            logEntry.setDetail("批量处理措施：" + measure);
+            logEntry.setOperator(actor.getUsername());
+            logEntry.setLogTime(now);
+            alarmLogMapper.insert(logEntry);
+            audit.success("ALARM_BATCH_HANDLE", alarm.getAlarmNo());
+            handled++;
+        }
+        if (handled == 0) {
+            throw new BusinessException(400, "所选告警均无法处理，可能已被处理或不属于当前账号");
+        }
+        log.info("告警批量处理完成: 提交 {} 条, 成功 {} 条, 跳过 {} 条, handler={}",
+                ids.size(), handled, skipped, actor.getUsername());
+        AlarmBatchResultVO result = new AlarmBatchResultVO();
+        result.setRequested(ids.size());
+        result.setHandled(handled);
+        result.setSkipped(skipped);
+        return result;
     }
 
     @Override

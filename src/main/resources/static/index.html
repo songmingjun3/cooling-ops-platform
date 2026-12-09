@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="王瑜琳">
     <title>数据中心冷却系统智能运维平台</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/app.css?v=20261209">
 </head>
 <body>
 <main class="auth-screen" id="loginView" aria-labelledby="loginTitle">
@@ -144,12 +144,31 @@
             </button>
         </nav>
 
-        <div class="sidebar-foot">
-            <span class="pulse"></span>
-            <span class="foot-text">
-                <strong>采集运行中</strong>
-                <small>周期 3 秒</small>
-            </span>
+        <!-- 账号信息固定在侧栏底部：与导航同处一条视觉轴，避免挤占页面主内容 -->
+        <div class="sidebar-account" aria-label="当前账号">
+            <div class="account-identity">
+                <strong id="signedInName"></strong>
+                <span class="account-role" id="signedInRole"></span>
+            </div>
+            <div class="account-actions">
+                <button class="btn btn-sm" id="btnChangePassword" type="button" title="修改密码">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="10.5" width="16" height="9.5" rx="2.4"/>
+                        <path d="M8 10.5V7.2a4 4 0 0 1 8 0v3.3"/>
+                    </svg>
+                    <span class="btn-label">修改密码</span>
+                </button>
+                <button class="btn btn-sm" id="btnLogout" type="button" title="退出登录">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3.5"/>
+                        <path d="M9.5 8.5 6 12l3.5 3.5"/>
+                        <path d="M6 12h8.5"/>
+                    </svg>
+                    <span class="btn-label">退出登录</span>
+                </button>
+            </div>
         </div>
     </aside>
 
@@ -160,19 +179,15 @@
                 <h1 id="pageTitle">运行总览</h1>
                 <p class="sub" id="pageSub">系统拓扑 · 设备概况 · 告警动态</p>
             </div>
+            <!-- 右上角只放全局运行状态：采集周期 + 最近一次数据刷新时间 -->
             <div class="header-right">
+                <div class="header-meta header-cycle">
+                    <span class="pulse" aria-hidden="true"></span>
+                    <span id="headerCycleText">采集周期 3 秒</span>
+                </div>
                 <div class="header-meta">
                     <span class="live-dot" aria-hidden="true"></span>
                     <span id="dataUpdated">数据加载中…</span>
-                </div>
-                <div class="account-bar" aria-label="当前账号">
-                    <div class="account-identity">
-                        <strong id="signedInName"></strong>
-                        <span class="hint" id="signedInUsername"></span>
-                    </div>
-                    <span class="account-role" id="signedInRole"></span>
-                    <button class="btn btn-sm" id="btnChangePassword" type="button">修改密码</button>
-                    <button class="btn btn-sm" id="btnLogout" type="button">退出登录</button>
                 </div>
             </div>
         </header>
@@ -358,6 +373,25 @@
 
             <!-- ==================== ② 运行监控 ==================== -->
             <div class="tab-panel hidden" id="tab-monitor">
+                <section class="card">
+                    <div class="card-head">
+                        <h2>采集周期</h2>
+                        <span class="hint" id="acqCurrent">当前生效 3 秒</span>
+                    </div>
+                    <form class="acq-form" id="acqForm" novalidate>
+                        <div class="field">
+                            <label for="acqInterval">周期（秒）</label>
+                            <input id="acqInterval" name="acqInterval" type="number" min="1" max="300" step="1"
+                                   inputmode="numeric" autocomplete="off" aria-describedby="acqHint">
+                        </div>
+                        <div class="acq-actions">
+                            <button class="btn btn-primary" id="btnSaveAcq" type="submit" data-admin-only>保存周期</button>
+                            <span class="hint" id="acqHint">允许 1 ~ 300 秒的整数，保存后立即对后续采集生效</span>
+                        </div>
+                        <p class="form-error hidden" id="acqMessage" role="alert"></p>
+                    </form>
+                </section>
+
                 <section class="card toolbar">
                     <div class="field">
                         <label>设备类型</label>
@@ -377,7 +411,7 @@
                 <section class="card">
                     <div class="card-head">
                         <h2 id="monitorTitle">设备运行状态</h2>
-                        <span class="hint">采集周期 3 秒，仅运行中的设备参与采集</span>
+                        <span class="hint" id="monitorCycleHint">采集周期 3 秒，仅运行中的设备参与采集</span>
                     </div>
                     <div id="monitorCards" class="zone-grid">
                         <p class="empty">加载中…</p>
@@ -415,6 +449,8 @@
                                 </select>
                             </div>
                             <div class="toolbar-actions">
+                                <span class="hint" id="alarmSelectedInfo">未选择告警</span>
+                                <button class="btn btn-primary" id="btnBatchHandle" disabled>批量处理</button>
                                 <button class="btn" id="btnRefreshAlarm">刷新</button>
                             </div>
                         </div>
@@ -422,6 +458,9 @@
                             <table class="data-table">
                                 <thead>
                                 <tr>
+                                    <th class="col-check">
+                                        <input type="checkbox" id="alarmSelectAll" aria-label="全选本页告警">
+                                    </th>
                                     <th>告警编号</th>
                                     <th>设备</th>
                                     <th>参数</th>
@@ -433,7 +472,7 @@
                                 </tr>
                                 </thead>
                                 <tbody id="alarmTbody">
-                                <tr><td colspan="8" class="empty">加载中…</td></tr>
+                                <tr><td colspan="9" class="empty">加载中…</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -636,7 +675,7 @@
 <div class="modal hidden" id="handleModal">
     <div class="modal-panel">
         <div class="modal-head">
-            <h3>处理告警</h3>
+            <h3 id="handleModalTitle">处理告警</h3>
             <button class="icon-btn" data-close="handleModal">×</button>
         </div>
         <div class="modal-body">
@@ -651,6 +690,20 @@
         <div class="modal-foot">
             <button class="btn" data-close="handleModal">取消</button>
             <button class="btn btn-primary" id="btnSubmitHandle">提交</button>
+        </div>
+    </div>
+</div>
+
+<!-- 告警详情：已处理告警的处理意见回看 -->
+<div class="modal hidden" id="alarmDetailModal">
+    <div class="modal-panel">
+        <div class="modal-head">
+            <h3>告警详情</h3>
+            <button class="icon-btn" data-close="alarmDetailModal">×</button>
+        </div>
+        <div class="modal-body" id="alarmDetailBody"></div>
+        <div class="modal-foot">
+            <button class="btn" data-close="alarmDetailModal">关闭</button>
         </div>
     </div>
 </div>
@@ -804,13 +857,13 @@
 
 <div class="toast hidden" id="toast" role="status"></div>
 
-<script src="/js/common.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/users.js"></script>
-<script src="/js/dashboard.js"></script>
-<script src="/js/device.js"></script>
-<script src="/js/monitor.js"></script>
-<script src="/js/alarm.js"></script>
-<script src="/js/analysis.js"></script>
+<script src="/js/common.js?v=20261209"></script>
+<script src="/js/auth.js?v=20261209"></script>
+<script src="/js/users.js?v=20261209"></script>
+<script src="/js/dashboard.js?v=20261209"></script>
+<script src="/js/device.js?v=20261209"></script>
+<script src="/js/monitor.js?v=20261209"></script>
+<script src="/js/alarm.js?v=20261209"></script>
+<script src="/js/analysis.js?v=20261209"></script>
 </body>
 </html>

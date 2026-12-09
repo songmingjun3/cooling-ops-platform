@@ -4,6 +4,7 @@ import com.cooling.platform.common.exception.BusinessException;
 import com.cooling.platform.common.response.PageResult;
 import com.cooling.platform.config.JacksonConfig;
 import com.cooling.platform.service.AlarmService;
+import com.cooling.platform.vo.AlarmBatchResultVO;
 import com.cooling.platform.vo.AlarmThresholdVO;
 import com.cooling.platform.vo.AlarmVO;
 import org.junit.jupiter.api.DisplayName;
@@ -273,5 +274,56 @@ class AlarmControllerTest {
         mockMvc.perform(delete("/api/alarm-thresholds/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    @DisplayName("AM-04 批量处理返回成功与跳过条数")
+    void shouldBatchHandle() throws Exception {
+        AlarmBatchResultVO result = new AlarmBatchResultVO();
+        result.setRequested(3);
+        result.setHandled(2);
+        result.setSkipped(1);
+        when(alarmService.batchHandle(any())).thenReturn(result);
+
+        mockMvc.perform(post("/api/alarms/batch-handle")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[1,2,3],\"measure\":\"统一复位并复测\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requested").value(3))
+                .andExpect(jsonPath("$.data.handled").value(2))
+                .andExpect(jsonPath("$.data.skipped").value(1));
+    }
+
+    @Test
+    @DisplayName("AM-04 批量处理未选告警返回 400")
+    void shouldRejectEmptyBatch() throws Exception {
+        mockMvc.perform(post("/api/alarms/batch-handle")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[],\"measure\":\"x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("AM-04 批量处理缺少处理措施返回 400")
+    void shouldRejectBatchWithoutMeasure() throws Exception {
+        mockMvc.perform(post("/api/alarms/batch-handle")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[1,2],\"measure\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("AM-04 批量处理全部不可处理时返回业务提示")
+    void shouldRejectBatchWhenNothingHandled() throws Exception {
+        doThrow(new BusinessException(400, "所选告警均无法处理，可能已被处理或不属于当前账号"))
+                .when(alarmService).batchHandle(any());
+
+        mockMvc.perform(post("/api/alarms/batch-handle")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[9],\"measure\":\"x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("所选告警均无法处理，可能已被处理或不属于当前账号"));
     }
 }

@@ -398,6 +398,69 @@ if probe_id:
     check("FM-02 删除后再查返回 404", st == 404 and r["code"] == 404,
           "-> %s" % (r.get("message") if isinstance(r, dict) else r))
 
+# ---------------------------------------------------------------- 采集周期配置
+section("MM-05 采集周期可配置")
+
+st, r = call("GET", "/api/monitor/acquisition")
+orig_seconds = r["data"]["intervalSeconds"] if st == 200 and r["code"] == 0 else None
+check("MM-05 读取采集周期", st == 200 and r["code"] == 0 and orig_seconds is not None,
+      "-> 当前 %s 秒，允许 %s~%s" % (orig_seconds, r["data"].get("minSeconds"), r["data"].get("maxSeconds")))
+
+target_seconds = 4 if orig_seconds != 4 else 6
+st, r = call("PUT", "/api/monitor/acquisition", {"intervalSeconds": target_seconds})
+check("MM-05 修改采集周期", st == 200 and r["code"] == 0 and r["data"]["intervalSeconds"] == target_seconds,
+      "-> %s 秒" % target_seconds)
+
+st, r = call("GET", "/api/monitor/acquisition")
+check("MM-05 修改后再次读取为新值", st == 200 and r["data"]["intervalSeconds"] == target_seconds,
+      "-> %s 秒" % (r["data"]["intervalSeconds"] if st == 200 and r["code"] == 0 else r))
+
+for bad, label in ((0, "小于下限"), (301, "大于上限"), ("abc", "非数字")):
+    st, r = call("PUT", "/api/monitor/acquisition", {"intervalSeconds": bad})
+    check("MM-05 采集周期%s被拦截" % label, st == 400 and r["code"] == 400,
+          "-> %s" % (r.get("message") if isinstance(r, dict) else r))
+
+if orig_seconds is not None:
+    st, r = call("PUT", "/api/monitor/acquisition", {"intervalSeconds": orig_seconds})
+    check("MM-05 采集周期恢复原值", st == 200 and r["data"]["intervalSeconds"] == orig_seconds,
+          "-> %s 秒" % orig_seconds)
+
+# ---------------------------------------------------------------- 告警批量处理
+section("AM-04 告警批量处理")
+
+st, r = call("GET", "/api/alarms?status=UNHANDLED&pageSize=50")
+unhandled = r["data"]["list"] if st == 200 and r["code"] == 0 else []
+batch_ids = [a["id"] for a in unhandled[:2]]
+if len(batch_ids) >= 2:
+    st, r = call("POST", "/api/alarms/batch-handle",
+                 {"ids": batch_ids, "measure": "E2E 批量处理验证"})
+    ok = st == 200 and r["code"] == 0
+    check("AM-04 批量处理多条告警", ok and r["data"]["handled"] == 2 and r["data"]["skipped"] == 0,
+          "-> 提交 %s 条，成功 %s 条" % (r["data"].get("requested"), r["data"].get("handled")) if ok else "")
+
+    st, r = call("GET", "/api/alarms?status=HANDLED&pageSize=100")
+    handled_now = r["data"]["list"] if st == 200 and r["code"] == 0 else []
+    check("AM-04 批量处理写入处理人与处理意见",
+          all(any(a["id"] == i and a.get("handler") == handler_username
+                  and a.get("handleMeasure") == "E2E 批量处理验证" for a in handled_now)
+              for i in batch_ids),
+          "-> 校验 %d 条" % len(batch_ids))
+
+    st, r = call("POST", "/api/alarms/batch-handle",
+                 {"ids": batch_ids, "measure": "重复批量处理"})
+    check("AM-04 已处理告警再次批量提交被拒绝", st == 400 and r["code"] == 400,
+          "-> %s" % (r.get("message") if isinstance(r, dict) else r))
+else:
+    check("AM-04 批量处理多条告警", False, "-> 待处理告警不足 2 条，无法验证")
+
+st, r = call("POST", "/api/alarms/batch-handle", {"ids": [], "measure": "x"})
+check("AM-04 未勾选告警被拦截", st == 400 and r["code"] == 400,
+      "-> %s" % (r.get("message") if isinstance(r, dict) else r))
+
+st, r = call("POST", "/api/alarms/batch-handle", {"ids": [1], "measure": "  "})
+check("AM-04 批量处理缺少处理措施被拦截", st == 400 and r["code"] == 400,
+      "-> %s" % (r.get("message") if isinstance(r, dict) else r))
+
 # ---------------------------------------------------------------- 汇总
 print("\n" + "=" * 60)
 print("通过 %d 项 / 失败 %d 项 / 合计 %d 项" % (len(PASSED), len(FAILED), len(PASSED) + len(FAILED)))

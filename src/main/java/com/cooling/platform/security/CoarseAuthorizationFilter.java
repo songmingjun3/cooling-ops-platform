@@ -117,6 +117,7 @@ final class CoarseAuthorizationFilter extends OncePerRequestFilter {
                 switch (path) {
                     case "/api/auth/csrf": return Permission.CSRF;
                     case "/api/auth/me": return Permission.SELF_SERVICE;
+                    case "/api/monitor/acquisition": return Permission.READ;
                     case "/api/users":
                     case "/api/devices/export.csv": return Permission.ADMIN;
                     case "/api/devices/group-by-zone": return Permission.READ;
@@ -129,6 +130,7 @@ final class CoarseAuthorizationFilter extends OncePerRequestFilter {
                     case "/api/auth/login": return Permission.LOGIN;
                     case "/api/auth/change-password":
                     case "/api/auth/logout": return Permission.SELF_SERVICE;
+                    case "/api/alarms/batch-handle": return Permission.OPERATE;
                     case "/api/users":
                     case "/api/alarm-thresholds":
                     case "/api/monitor/collect": return Permission.ADMIN;
@@ -141,6 +143,10 @@ final class CoarseAuthorizationFilter extends OncePerRequestFilter {
                 }
             case "PUT":
             case "DELETE":
+                // 采集周期属于全局运行参数，只有管理员能改
+                if ("/api/monitor/acquisition".equals(path)) {
+                    return Permission.ADMIN;
+                }
                 if (THRESHOLD.matcher(path).matches()) {
                     return Permission.ADMIN;
                 }

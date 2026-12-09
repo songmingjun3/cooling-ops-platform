@@ -40,9 +40,8 @@ public class DataAcquisitionTask {
     }
 
     /**
-     * 周期采集：默认每 3 秒一次（{@code cooling.acquisition.interval}）。
+     * 周期采集：周期由 {@link AcquisitionScheduler} 按运行期配置排定，默认 3 秒一次。
      */
-    @Scheduled(fixedDelayString = "${cooling.acquisition.interval:3000}")
     public void collect() {
         if (!enabled) {
             return;
