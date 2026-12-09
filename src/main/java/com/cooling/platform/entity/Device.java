@@ -25,6 +25,9 @@ public abstract class Device {
     /** 设备编号（唯一标识，格式：设备类型前缀-序号，如 CH-001）。 */
     private String deviceId;
 
+    /** 建档账号 ID；系统样例及来源不明的旧设备为空。 */
+    private Long createdByUserId;
+
     /** 设备名称，如「1号冷水机组」。 */
     private String deviceName;
 

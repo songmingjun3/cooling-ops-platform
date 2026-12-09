@@ -90,6 +90,6 @@ public class MonitorController {
      */
     @PostMapping("/collect")
     public Result<CollectResultVO> collect() {
-        return Result.ok(monitorService.collectOnce());
+        return Result.ok(monitorService.collectManually());
     }
 }

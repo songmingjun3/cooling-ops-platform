@@ -14,6 +14,8 @@
     var state = {
         pageNum: 1,
         pageSize: 10,
+        view: 'list',
+        alarms: [],
         handlingId: null,
         editingThresholdId: null,
         thresholds: []
@@ -43,14 +45,15 @@
                 if (seq !== listSeq) {
                     return;
                 }
-                renderAlarmRows(page.list);
+                state.alarms = page.list || [];
+                renderAlarmRows(state.alarms);
                 renderAlarmPager(page);
                 App.markUpdated();
                 /* 顺带刷新左侧导航的未处理告警计数 */
                 App.refreshAlarmBadge();
             })
             .catch(function (err) {
-                if (seq !== listSeq) {
+                if (err.stale || seq !== listSeq) {
                     return;
                 }
                 tbody.innerHTML = '<tr><td colspan="8" class="empty">' + escapeHtml(err.message) + '</td></tr>';
@@ -65,8 +68,8 @@
             return;
         }
         tbody.innerHTML = list.map(function (a) {
-            var action = a.status === 'UNHANDLED'
-                ? '<button class="btn btn-sm btn-primary" data-alarm-handle="' + a.id + '">处理</button>'
+            var action = a.canHandle === true
+                ? '<button class="btn btn-sm btn-primary" data-alarm-handle="' + escapeHtml(a.id) + '">处理</button>'
                 : '<span class="hint">' + escapeHtml(dash(a.handler)) + '</span>';
             return '<tr>'
                 + '<td class="mono">' + escapeHtml(a.alarmNo) + '</td>'
@@ -95,26 +98,31 @@
             + '<button data-apage="next"' + (page.pageNum >= page.pages ? ' disabled' : '') + '>下一页</button>';
     }
 
-    function openHandle(id) {
-        state.handlingId = id;
-        App.$('handleAlarmInfo').textContent = '告警 ID：' + id + '，请填写处理人与处理措施';
-        App.$('hHandler').value = '';
+    function openHandle(alarm) {
+        if (!alarm || alarm.canHandle !== true || !App.canUseApp()) {
+            return;
+        }
+        state.handlingId = alarm.id;
+        App.$('handleAlarmInfo').textContent = '告警编号：' + (alarm.alarmNo || alarm.id) + '。系统将记录当前账号为处理人。';
         App.$('hMeasure').value = '';
         App.$('handleModal').classList.remove('hidden');
+        App.$('hMeasure').focus();
     }
 
     function submitHandle() {
-        var handler = App.$('hHandler').value.trim();
-        var measure = App.$('hMeasure').value.trim();
-        if (!handler || !measure) {
-            toast('处理人与处理措施均为必填', 'error');
+        if (state.handlingId === null || !App.canUseApp()) {
             return;
         }
-        request('/api/alarms/' + state.handlingId + '/handle', {
+        var measure = App.$('hMeasure').value.trim();
+        if (!measure) {
+            toast('请填写处理措施', 'error');
+            return;
+        }
+        request('/api/alarms/' + encodeURIComponent(state.handlingId) + '/handle', {
             method: 'PATCH',
-            body: JSON.stringify({handler: handler, measure: measure})
+            body: JSON.stringify({measure: measure})
         }).then(function () {
-            App.$('handleModal').classList.add('hidden');
+            App.closeModal(App.$('handleModal'));
             toast('告警已处理', 'success');
             // 由 notifyChange 广播，告警页与总览页各自刷新，避免重复请求
             App.notifyChange();
@@ -135,12 +143,16 @@
 
     function loadThresholds() {
         var tbody = App.$('thresholdTbody');
-        tbody.innerHTML = '<tr><td colspan="6" class="empty">加载中…</td></tr>';
+        var colCount = App.isAdmin() ? 6 : 5;
+        var statusRow = function (message) {
+            tbody.innerHTML = '<tr><td colspan="' + colCount + '" class="empty">' + escapeHtml(message) + '</td></tr>';
+        };
+        statusRow('加载中…');
         request('/api/alarm-thresholds')
             .then(function (list) {
-                state.thresholds = list;
-                if (!list || list.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无阈值配置</td></tr>';
+                state.thresholds = list || [];
+                if (state.thresholds.length === 0) {
+                    statusRow('暂无阈值配置');
                     return;
                 }
                 tbody.innerHTML = list.map(function (t) {
@@ -152,22 +164,27 @@
                         + '<td>' + (t.enabled ? '<span class="badge badge-RUNNING">启用</span>'
                             : '<span class="badge badge-STOPPED">停用</span>') + '</td>'
                         + '<td class="hint">' + escapeHtml(dash(t.remark)) + '</td>'
-                        + '<td class="col-actions">'
-                        + '<button class="btn btn-sm" data-th-edit="' + t.id + '">编辑</button>'
-                        + '<button class="btn btn-sm" data-th-toggle="' + t.id + '" data-enabled="'
-                        + (t.enabled ? 'false' : 'true') + '">' + (t.enabled ? '停用' : '启用') + '</button>'
-                        + '<button class="btn btn-sm btn-danger" data-th-del="' + t.id + '">删除</button>'
-                        + '</td>'
+                        + (App.isAdmin() ? '<td class="col-actions">'
+                            + '<button class="btn btn-sm" data-th-edit="' + escapeHtml(t.id) + '">编辑</button>'
+                            + '<button class="btn btn-sm" data-th-toggle="' + escapeHtml(t.id) + '" data-enabled="'
+                            + (t.enabled ? 'false' : 'true') + '">' + (t.enabled ? '停用' : '启用') + '</button>'
+                            + '<button class="btn btn-sm btn-danger" data-th-del="' + escapeHtml(t.id) + '">删除</button>'
+                            + '</td>' : '')
                         + '</tr>';
                 }).join('');
             })
             .catch(function (err) {
-                tbody.innerHTML = '<tr><td colspan="6" class="empty">' + escapeHtml(err.message) + '</td></tr>';
-                toast(err.message, 'error');
+                if (!err.stale) {
+                    statusRow(err.message);
+                    toast(err.message, 'error');
+                }
             });
     }
 
     function openThreshold(threshold) {
+        if (!App.isAdmin()) {
+            return;
+        }
         state.editingThresholdId = threshold ? threshold.id : null;
         App.$('thresholdTitle').textContent = threshold ? '编辑阈值' : '新增阈值';
         App.$('tDeviceType').value = threshold ? threshold.deviceType : 'CHILLER';
@@ -183,6 +200,9 @@
     }
 
     function saveThreshold() {
+        if (!App.isAdmin()) {
+            return;
+        }
         var deviceType = App.$('tDeviceType').value;
         var compareOp = App.$('tCompareOp').value;
         var payload = {
@@ -216,6 +236,24 @@
 
     /* ------------------------------ 初始化 ------------------------------ */
 
+    function selectView(view) {
+        state.view = view;
+        document.querySelectorAll('#tab-alarm [data-aview]').forEach(function (item) {
+            item.classList.toggle('active', item.dataset.aview === view);
+        });
+        App.$('alarmListView').classList.toggle('hidden', view !== 'list');
+        App.$('thresholdView').classList.toggle('hidden', view !== 'threshold');
+        App.$('alarmTitle').textContent = view === 'threshold' ? '阈值配置' : '告警记录';
+    }
+
+    function loadView() {
+        if (state.view === 'threshold') {
+            loadThresholds();
+        } else {
+            loadAlarms();
+        }
+    }
+
     function bind() {
         App.$('qAlarmStatus').addEventListener('change', function () {
             state.pageNum = 1;
@@ -227,6 +265,10 @@
         });
         App.$('btnRefreshAlarm').addEventListener('click', loadAlarms);
         App.$('btnSubmitHandle').addEventListener('click', submitHandle);
+        App.$('handleModal').addEventListener('modal:closed', function () {
+            state.handlingId = null;
+            App.$('hMeasure').value = '';
+        });
         App.$('btnAddThreshold').addEventListener('click', function () {
             openThreshold(null);
         });
@@ -237,21 +279,8 @@
 
         Array.prototype.forEach.call(document.querySelectorAll('[data-aview]'), function (seg) {
             seg.addEventListener('click', function () {
-                Array.prototype.forEach.call(document.querySelectorAll('[data-aview]'), function (item) {
-                    item.classList.toggle('active', item === seg);
-                });
-                var view = seg.getAttribute('data-aview');
-                App.$('alarmListView').classList.toggle('hidden', view !== 'list');
-                App.$('thresholdView').classList.toggle('hidden', view !== 'threshold');
-                var title = App.$('alarmTitle');
-                if (title) {
-                    title.textContent = view === 'threshold' ? '阈值配置' : '告警记录';
-                }
-                if (view === 'threshold') {
-                    loadThresholds();
-                } else {
-                    loadAlarms();
-                }
+                selectView(seg.dataset.aview);
+                loadView();
             });
         });
 
@@ -267,7 +296,13 @@
         document.addEventListener('click', function (e) {
             var handleBtn = e.target.closest('[data-alarm-handle]');
             if (handleBtn) {
-                openHandle(handleBtn.getAttribute('data-alarm-handle'));
+                var alarm = state.alarms.find(function (item) {
+                    return String(item.id) === handleBtn.dataset.alarmHandle;
+                });
+                openHandle(alarm);
+                return;
+            }
+            if (!App.isAdmin()) {
                 return;
             }
             var editBtn = e.target.closest('[data-th-edit]');
@@ -314,31 +349,47 @@
             }
         });
 
+        document.addEventListener('session:cleared', function () {
+            listSeq++;
+            state.alarms = [];
+            state.thresholds = [];
+            state.handlingId = null;
+            state.editingThresholdId = null;
+            App.$('alarmTbody').textContent = '';
+            App.$('thresholdTbody').textContent = '';
+            App.$('alarmPager').textContent = '';
+            selectView('list');
+        });
         document.addEventListener('tab:shown', function (e) {
             if (e.detail === 'alarm') {
-                loadAlarms();
+                loadView();
             }
         });
 
         // 设备启停、采集后同步刷新告警数量
         document.addEventListener('data:changed', function () {
             if (!App.$('tab-alarm').classList.contains('hidden')) {
-                loadAlarms();
+                loadView();
             }
         });
     }
 
     /* 供总览页调用：跳转后预置筛选、直接打开处理弹窗 */
     App.filterAlarms = function (options) {
+        selectView('list');
         var opts = options || {};
         App.$('qAlarmStatus').value = opts.status || '';
         App.$('qAlarmLevel').value = opts.alarmLevel || '';
         state.pageNum = 1;
         loadAlarms();
     };
-    App.openHandleAlarm = function (id) {
+    App.openHandleAlarm = function (alarm) {
+        if (!alarm || alarm.canHandle !== true || !App.canUseApp()) {
+            return;
+        }
+        selectView('list');
         App.showTab('alarm');
-        openHandle(id);
+        openHandle(alarm);
     };
 
     document.addEventListener('DOMContentLoaded', bind);

@@ -16,6 +16,9 @@ public class AlarmVO {
     /** 主键。 */
     private Long id;
 
+    /** 当前用户能否处理这条待处理告警。 */
+    private boolean canHandle;
+
     /** 告警编号。 */
     private String alarmNo;
 

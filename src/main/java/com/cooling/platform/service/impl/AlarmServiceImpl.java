@@ -20,7 +20,10 @@ import com.cooling.platform.mapper.AlarmMapper;
 import com.cooling.platform.mapper.AlarmThresholdMapper;
 import com.cooling.platform.rule.AlarmRule;
 import com.cooling.platform.rule.AlarmRuleRegistry;
+import com.cooling.platform.security.CurrentUser;
+import com.cooling.platform.security.SecurityAudit;
 import com.cooling.platform.service.AlarmService;
+import com.cooling.platform.service.BusinessAccess;
 import com.cooling.platform.vo.AlarmThresholdVO;
 import com.cooling.platform.vo.AlarmVO;
 import lombok.extern.slf4j.Slf4j;
@@ -59,6 +62,8 @@ public class AlarmServiceImpl implements AlarmService {
 
     private final AlarmRuleRegistry ruleRegistry;
 
+    private final SecurityAudit audit;
+
     /**
      * 构造业务实现。
      *
@@ -66,15 +71,18 @@ public class AlarmServiceImpl implements AlarmService {
      * @param thresholdMapper 阈值数据访问接口
      * @param alarmLogMapper  告警日志数据访问接口
      * @param ruleRegistry    告警规则注册表
+     * @param audit           安全审计
      */
     public AlarmServiceImpl(AlarmMapper alarmMapper,
                             AlarmThresholdMapper thresholdMapper,
                             AlarmLogMapper alarmLogMapper,
-                            AlarmRuleRegistry ruleRegistry) {
+                            AlarmRuleRegistry ruleRegistry,
+                            SecurityAudit audit) {
         this.alarmMapper = alarmMapper;
         this.thresholdMapper = thresholdMapper;
         this.alarmLogMapper = alarmLogMapper;
         this.ruleRegistry = ruleRegistry;
+        this.audit = audit;
     }
 
     @Override
@@ -97,11 +105,12 @@ public class AlarmServiceImpl implements AlarmService {
         if (alarm == null) {
             throw new BusinessException(404, "告警不存在: " + id);
         }
+        CurrentUser actor = BusinessAccess.requireManager(alarm.getDeviceCreatorUserId());
         if (AlarmStatus.HANDLED == alarm.getStatus()) {
             throw new BusinessException(400, "该告警已处理，请勿重复操作: " + alarm.getAlarmNo());
         }
         LocalDateTime now = LocalDateTime.now();
-        int rows = alarmMapper.updateHandle(id, dto.getHandler().trim(), now, dto.getMeasure().trim());
+        int rows = alarmMapper.updateHandle(id, actor.getUsername(), now, dto.getMeasure().trim());
         if (rows == 0) {
             throw new BusinessException(400, "告警状态已变更，请刷新后重试");
         }
@@ -110,11 +119,12 @@ public class AlarmServiceImpl implements AlarmService {
         logEntry.setAlarmNo(alarm.getAlarmNo());
         logEntry.setAction("HANDLE");
         logEntry.setDetail("处理措施：" + dto.getMeasure().trim());
-        logEntry.setOperator(dto.getHandler().trim());
+        logEntry.setOperator(actor.getUsername());
         logEntry.setLogTime(now);
         alarmLogMapper.insert(logEntry);
 
-        log.info("告警处理完成: alarmNo={}, handler={}", alarm.getAlarmNo(), dto.getHandler());
+        audit.success("ALARM_HANDLE", alarm.getAlarmNo());
+        log.info("告警处理完成: alarmNo={}, handler={}", alarm.getAlarmNo(), actor.getUsername());
     }
 
     @Override
@@ -129,12 +139,14 @@ public class AlarmServiceImpl implements AlarmService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createThreshold(AlarmThresholdDTO dto) {
+        BusinessAccess.requireAdmin();
         AlarmThreshold threshold = buildThreshold(dto);
         if (thresholdMapper.countDuplicate(dto.getDeviceType(), threshold.getParamKey(),
                 threshold.getCompareOp(), null) > 0) {
             throw new BusinessException(400, "该设备类型的此参数已存在相同比较方式的阈值");
         }
         thresholdMapper.insert(threshold);
+        audit.success("THRESHOLD_CREATE", String.valueOf(threshold.getId()));
         log.info("新增告警阈值: type={}, param={}, op={}, value={}",
                 threshold.getDeviceType(), threshold.getParamKey(), threshold.getCompareOp(),
                 threshold.getThresholdValue());
@@ -144,6 +156,7 @@ public class AlarmServiceImpl implements AlarmService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateThreshold(Long id, AlarmThresholdDTO dto) {
+        BusinessAccess.requireAdmin();
         AlarmThreshold existing = thresholdMapper.selectById(id);
         if (existing == null) {
             throw new BusinessException(404, "阈值配置不存在: " + id);
@@ -155,24 +168,29 @@ public class AlarmServiceImpl implements AlarmService {
             throw new BusinessException(400, "该设备类型的此参数已存在相同比较方式的阈值");
         }
         thresholdMapper.update(threshold);
+        audit.success("THRESHOLD_UPDATE", String.valueOf(id));
         log.info("修改告警阈值: id={}, type={}, param={}", id, threshold.getDeviceType(), threshold.getParamKey());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteThreshold(Long id) {
+        BusinessAccess.requireAdmin();
         if (thresholdMapper.deleteById(id) == 0) {
             throw new BusinessException(404, "阈值配置不存在: " + id);
         }
+        audit.success("THRESHOLD_DELETE", String.valueOf(id));
         log.info("删除告警阈值: id={}", id);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void toggleThreshold(Long id, boolean enabled) {
+        BusinessAccess.requireAdmin();
         if (thresholdMapper.updateEnabled(id, enabled) == 0) {
             throw new BusinessException(404, "阈值配置不存在: " + id);
         }
+        audit.success(enabled ? "THRESHOLD_ENABLE" : "THRESHOLD_DISABLE", String.valueOf(id));
         log.info("阈值启用状态变更: id={}, enabled={}", id, enabled);
     }
 
@@ -204,6 +222,7 @@ public class AlarmServiceImpl implements AlarmService {
             Alarm alarm = new Alarm();
             alarm.setAlarmNo(nextAlarmNo());
             alarm.setDeviceId(device.getDeviceId());
+            alarm.setDeviceCreatorUserId(device.getCreatedByUserId());
             alarm.setDeviceName(device.getDeviceName());
             alarm.setParamKey(sensor.getKey());
             alarm.setParamName(sensor.getName());
@@ -300,6 +319,8 @@ public class AlarmServiceImpl implements AlarmService {
     private AlarmVO toVO(Alarm alarm) {
         AlarmVO vo = new AlarmVO();
         vo.setId(alarm.getId());
+        vo.setCanHandle(AlarmStatus.UNHANDLED == alarm.getStatus()
+                && BusinessAccess.canManage(alarm.getDeviceCreatorUserId()));
         vo.setAlarmNo(alarm.getAlarmNo());
         vo.setDeviceId(alarm.getDeviceId());
         vo.setDeviceName(alarm.getDeviceName());

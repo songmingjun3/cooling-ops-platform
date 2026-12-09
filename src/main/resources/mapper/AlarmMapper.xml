@@ -6,7 +6,7 @@
 
     <sql id="baseColumns">
         id, alarm_no, device_id, device_name, param_key, param_name, actual_value, threshold_value,
-        alarm_level, message, status, trigger_time, handler, handle_time, handle_measure
+        alarm_level, message, status, trigger_time, handler, handle_time, handle_measure, device_creator_user_id
     </sql>
 
     <sql id="conditionWhere">
@@ -26,9 +26,9 @@
     <insert id="insert" parameterType="com.cooling.platform.entity.Alarm"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO alarm (alarm_no, device_id, device_name, param_key, param_name, actual_value,
-                           threshold_value, alarm_level, message, status, trigger_time)
+                           threshold_value, alarm_level, message, status, trigger_time, device_creator_user_id)
         VALUES (#{alarmNo}, #{deviceId}, #{deviceName}, #{paramKey}, #{paramName}, #{actualValue},
-                #{thresholdValue}, #{alarmLevel}, #{message}, #{status}, #{triggerTime})
+                #{thresholdValue}, #{alarmLevel}, #{message}, #{status}, #{triggerTime}, #{deviceCreatorUserId,jdbcType=BIGINT})
     </insert>
 
     <select id="selectById" resultType="com.cooling.platform.entity.Alarm">

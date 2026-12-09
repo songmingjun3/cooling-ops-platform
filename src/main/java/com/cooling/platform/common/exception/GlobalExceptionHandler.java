@@ -56,7 +56,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.isBindingFailure()
-                        ? "参数 " + error.getField() + " 的取值不合法: " + error.getRejectedValue()
+                        ? "参数 " + error.getField() + " 的取值不合法"
                         : error.getDefaultMessage())
                 .collect(Collectors.joining("；"));
         log.warn("参数校验失败: {}", message);
@@ -75,7 +75,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleBindException(BindException ex) {
         String message = ex.getFieldErrors().stream()
                 .map(error -> error.isBindingFailure()
-                        ? "参数 " + error.getField() + " 的取值不合法: " + error.getRejectedValue()
+                        ? "参数 " + error.getField() + " 的取值不合法"
                         : error.getDefaultMessage())
                 .collect(Collectors.joining("；"));
         log.warn("参数绑定失败: {}", message);
@@ -105,7 +105,8 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Result<Void>> handleMessageNotReadable(HttpMessageNotReadableException ex) {
-        log.warn("请求体解析失败: {}", ex.getMessage());
+        // 解析异常可能包含提交的密码、令牌或原始 JSON；不记录异常文本。
+        log.warn("请求体解析失败");
         return fail(HttpStatus.BAD_REQUEST.value(), "请求参数格式不正确，请检查字段类型与枚举取值");
     }
 

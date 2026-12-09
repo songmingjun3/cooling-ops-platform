@@ -8,7 +8,63 @@
     <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-<div class="app-shell">
+<main class="auth-screen" id="loginView" aria-labelledby="loginTitle">
+    <section class="auth-card">
+        <div class="auth-brand">
+            <span class="logo-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/>
+                </svg>
+            </span>
+            <span>冷却运维平台 <small>COOLING OPS</small></span>
+        </div>
+        <h1 id="loginTitle">账号登录</h1>
+        <p class="auth-description" id="loginStatus" role="status">正在检查登录状态…</p>
+        <form class="auth-form" id="loginForm" method="post">
+            <div class="field">
+                <label for="loginUsername">用户名</label>
+                <input id="loginUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required disabled>
+            </div>
+            <div class="field">
+                <label for="loginPassword">密码</label>
+                <input id="loginPassword" type="password" autocomplete="current-password" required disabled>
+            </div>
+            <p class="form-error hidden" id="loginError" role="alert"></p>
+            <button class="btn btn-primary" id="btnLogin" type="submit" disabled>登录</button>
+        </form>
+    </section>
+</main>
+
+<main class="auth-screen hidden" id="passwordView" aria-labelledby="passwordTitle">
+    <section class="auth-card">
+        <div class="auth-brand"><span id="passwordAccount"></span></div>
+        <h1 id="passwordTitle">修改密码</h1>
+        <p class="auth-description" id="passwordStatus"></p>
+        <form class="auth-form" id="passwordForm" method="post">
+            <div class="field">
+                <label for="currentPassword">当前密码</label>
+                <input id="currentPassword" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+                <label for="newPassword">新密码</label>
+                <input id="newPassword" type="password" autocomplete="new-password" aria-describedby="newPasswordHint" required>
+                <span class="hint" id="newPasswordHint">至少 8 个字符，不超过 72 个 UTF-8 字节。</span>
+            </div>
+            <div class="field">
+                <label for="confirmPassword">确认新密码</label>
+                <input id="confirmPassword" type="password" autocomplete="new-password" required>
+            </div>
+            <p class="form-error hidden" id="passwordError" role="alert"></p>
+            <button class="btn btn-primary" id="btnSavePassword" type="submit">保存并重新登录</button>
+            <div class="auth-actions">
+                <button class="btn" id="btnCancelPassword" type="button">返回平台</button>
+                <button class="btn" id="btnPasswordLogout" type="button">退出登录</button>
+            </div>
+        </form>
+    </section>
+</main>
+
+<div class="app-shell hidden" id="appShell">
 
     <!-- ==================== 左侧导航 ==================== -->
     <aside class="sidebar">
@@ -26,8 +82,8 @@
             </span>
         </div>
 
-        <nav class="tabs">
-            <button class="tab active" data-tab="dashboard" data-title="运行总览"
+        <nav class="tabs" aria-label="主要功能">
+            <button class="tab active" data-tab="dashboard" data-title="运行总览" aria-label="运行总览"
                     data-sub="系统拓扑 · 设备概况 · 告警动态">
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -38,7 +94,7 @@
                 </svg>
                 <span class="tab-text">运行总览</span>
             </button>
-            <button class="tab" data-tab="device" data-title="设备管理"
+            <button class="tab" data-tab="device" data-title="设备管理" aria-label="设备管理"
                     data-sub="设备台账维护 · 多条件查询 · 按区域分组">
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -48,7 +104,7 @@
                 </svg>
                 <span class="tab-text">设备管理</span>
             </button>
-            <button class="tab" data-tab="monitor" data-title="运行监控"
+            <button class="tab" data-tab="monitor" data-title="运行监控" aria-label="运行监控"
                     data-sub="实时参数刷新 · 设备启停 · 模拟数据采集">
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -56,7 +112,7 @@
                 </svg>
                 <span class="tab-text">运行监控</span>
             </button>
-            <button class="tab" data-tab="alarm" data-title="告警管理"
+            <button class="tab" data-tab="alarm" data-title="告警管理" aria-label="告警管理"
                     data-sub="告警处理闭环 · 阈值规则配置">
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -66,7 +122,7 @@
                 <span class="tab-text">告警管理</span>
                 <span class="tab-badge hidden" id="navAlarmBadge">0</span>
             </button>
-            <button class="tab" data-tab="analysis" data-title="数据分析"
+            <button class="tab" data-tab="analysis" data-title="数据分析" aria-label="数据分析"
                     data-sub="设备状态分布 · 运行参数趋势">
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -76,6 +132,15 @@
                     <rect x="15.6" y="14" width="3.4" height="6" rx="1"/>
                 </svg>
                 <span class="tab-text">数据分析</span>
+            </button>
+            <button class="tab hidden" data-tab="users" data-title="用户管理"
+                    data-sub="账号开通 · 角色配置 · 密码重置" data-admin-only aria-label="用户管理">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="9" cy="7" r="3"/>
+                    <path d="M3 21v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 4a3 3 0 0 1 0 6m2 4a4 4 0 0 1 3 4v3"/>
+                </svg>
+                <span class="tab-text">用户管理</span>
             </button>
         </nav>
 
@@ -95,10 +160,20 @@
                 <h1 id="pageTitle">运行总览</h1>
                 <p class="sub" id="pageSub">系统拓扑 · 设备概况 · 告警动态</p>
             </div>
-            <!-- 页头只保留全局状态提示，设备概况统一放在总览页，避免每个功能页重复 -->
-            <div class="header-meta">
-                <span class="live-dot" aria-hidden="true"></span>
-                <span id="dataUpdated">数据加载中…</span>
+            <div class="header-right">
+                <div class="header-meta">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span id="dataUpdated">数据加载中…</span>
+                </div>
+                <div class="account-bar" aria-label="当前账号">
+                    <div class="account-identity">
+                        <strong id="signedInName"></strong>
+                        <span class="hint" id="signedInUsername"></span>
+                    </div>
+                    <span class="account-role" id="signedInRole"></span>
+                    <button class="btn btn-sm" id="btnChangePassword" type="button">修改密码</button>
+                    <button class="btn btn-sm" id="btnLogout" type="button">退出登录</button>
+                </div>
             </div>
         </header>
 
@@ -241,8 +316,8 @@
                     <div class="toolbar-actions">
                         <button class="btn btn-primary" id="btnSearch">查询</button>
                         <button class="btn" id="btnReset">重置</button>
-                        <a class="btn" href="/api/devices/export.csv">导出 CSV</a>
-                        <button class="btn btn-accent" id="btnCreate">+ 新增设备</button>
+                        <a class="btn hidden" id="btnExportDevices" href="/api/devices/export.csv" data-admin-only>导出 CSV</a>
+                        <button class="btn btn-accent hidden" id="btnCreate" data-device-create>+ 新增设备</button>
                     </div>
                 </section>
 
@@ -294,7 +369,7 @@
                         </div>
                     </div>
                     <div class="toolbar-actions">
-                        <button class="btn" id="btnCollect">立即采集一次</button>
+                        <button class="btn hidden" id="btnCollect" data-admin-only>立即采集一次</button>
                         <button class="btn btn-primary" id="btnRefreshMonitor">刷新</button>
                     </div>
                 </section>
@@ -317,7 +392,7 @@
                         <h2 id="alarmTitle">告警记录</h2>
                         <div class="seg-group">
                             <button class="seg active" data-aview="list">告警记录</button>
-                            <button class="seg" data-aview="threshold">阈值配置</button>
+                            <button class="seg" data-aview="threshold" id="thresholdTab">阈值配置</button>
                         </div>
                     </div>
 
@@ -367,9 +442,9 @@
 
                     <div id="thresholdView" class="hidden">
                         <div class="toolbar sub-toolbar">
-                            <span class="hint">阈值保存在数据库中，可随时调整；采集时据此自动判定告警</span>
+                            <span class="hint">采集时按这些全局规则判定告警，仅管理员可修改</span>
                             <div class="toolbar-actions">
-                                <button class="btn btn-accent" id="btnAddThreshold">+ 新增阈值</button>
+                                <button class="btn btn-accent hidden" id="btnAddThreshold" data-admin-only>+ 新增阈值</button>
                             </div>
                         </div>
                         <div class="table-wrap">
@@ -381,7 +456,7 @@
                                     <th>级别</th>
                                     <th>启用</th>
                                     <th>备注</th>
-                                    <th class="col-actions">操作</th>
+                                    <th class="col-actions hidden" data-admin-only>操作</th>
                                 </tr>
                                 </thead>
                                 <tbody id="thresholdTbody">
@@ -441,6 +516,51 @@
                         <div id="trendTip" class="trend-tip hidden"></div>
                     </div>
                     <p class="hint" id="trendMeta"></p>
+                </section>
+            </div>
+
+            <!-- ==================== ⑤ 用户管理（管理员） ==================== -->
+            <div class="tab-panel hidden" id="tab-users">
+                <form class="card toolbar" id="usersFilterForm">
+                    <div class="field">
+                        <label for="qUserUsername">用户名</label>
+                        <input type="text" id="qUserUsername" maxlength="64" placeholder="按用户名查询">
+                    </div>
+                    <div class="field">
+                        <label for="qUserRole">角色</label>
+                        <select id="qUserRole">
+                            <option value="">全部</option>
+                            <option value="ADMIN">管理员</option>
+                            <option value="OPERATOR">操作人员</option>
+                            <option value="VIEWER">普通人员</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="qUserEnabled">账号状态</label>
+                        <select id="qUserEnabled">
+                            <option value="">全部</option>
+                            <option value="true">启用</option>
+                            <option value="false">已停用</option>
+                        </select>
+                    </div>
+                    <div class="toolbar-actions">
+                        <button class="btn btn-primary" type="submit" id="btnSearchUsers">查询</button>
+                        <button class="btn" type="reset" id="btnResetUserFilters">重置</button>
+                        <button class="btn btn-accent" type="button" id="btnCreateUser">+ 新增用户</button>
+                    </div>
+                </form>
+                <section class="card" aria-labelledby="usersTitle">
+                    <div class="card-head"><h2 id="usersTitle">账号列表</h2></div>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="账号列表，可横向滚动">
+                        <table class="data-table">
+                            <thead><tr>
+                                <th scope="col">用户名</th><th scope="col">显示名称</th><th scope="col">角色</th>
+                                <th scope="col">状态</th><th scope="col">改密要求</th><th scope="col" class="col-actions">操作</th>
+                            </tr></thead>
+                            <tbody id="usersTbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="pager" id="usersPager" aria-label="账号列表分页"></div>
                 </section>
             </div>
         </main>
@@ -522,10 +642,6 @@
         <div class="modal-body">
             <p class="hint" id="handleAlarmInfo"></p>
             <div class="form-grid">
-                <div class="field">
-                    <label for="hHandler">处理人 <em>*</em></label>
-                    <input type="text" id="hHandler" maxlength="30" placeholder="如 张工">
-                </div>
                 <div class="field field-wide">
                     <label for="hMeasure">处理措施 <em>*</em></label>
                     <input type="text" id="hMeasure" maxlength="200" placeholder="如 调整冷却塔风机转速并复测">
@@ -604,6 +720,71 @@
     </div>
 </div>
 
+<!-- 新增 / 编辑账号（管理员） -->
+<div class="modal hidden" id="userFormModal" role="dialog" aria-modal="true" aria-labelledby="userFormTitle">
+    <form class="modal-panel" id="userForm" method="post">
+        <div class="modal-head">
+            <h3 id="userFormTitle">新增用户</h3>
+            <button class="icon-btn" type="button" data-close="userFormModal" aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-grid">
+                <div class="field">
+                    <label for="uUsername">用户名</label>
+                    <input type="text" id="uUsername" maxlength="64" pattern="[A-Za-z0-9_.\-]{1,64}"
+                           autocomplete="off" autocapitalize="none" spellcheck="false" required>
+                    <span class="hint">可用英文字母、数字、点、下划线和连字符。</span>
+                </div>
+                <div class="field">
+                    <label for="uDisplayName">显示名称</label>
+                    <input type="text" id="uDisplayName" maxlength="100" required>
+                </div>
+                <div class="field">
+                    <label for="uRole">角色</label>
+                    <select id="uRole" required>
+                        <option value="VIEWER">普通人员</option>
+                        <option value="OPERATOR">操作人员</option>
+                        <option value="ADMIN">管理员</option>
+                    </select>
+                </div>
+                <div class="field" id="uTemporaryPasswordField">
+                    <label for="uTemporaryPassword">临时密码</label>
+                    <input type="password" id="uTemporaryPassword" autocomplete="new-password" aria-describedby="uPasswordHint" required>
+                    <span class="hint" id="uPasswordHint">至少 8 个字符，不超过 72 个 UTF-8 字节。首次登录必须改密。</span>
+                </div>
+            </div>
+            <p class="form-error hidden" id="userFormError" role="alert"></p>
+        </div>
+        <div class="modal-foot">
+            <button class="btn" type="button" data-close="userFormModal">取消</button>
+            <button class="btn btn-primary" type="submit" id="btnSaveUser">保存</button>
+        </div>
+    </form>
+</div>
+
+<!-- 重置其他账号密码（管理员） -->
+<div class="modal hidden" id="userResetModal" role="dialog" aria-modal="true" aria-labelledby="userResetTitle">
+    <form class="modal-panel modal-panel-sm" id="userResetForm" method="post">
+        <div class="modal-head">
+            <h3 id="userResetTitle">重置密码</h3>
+            <button class="icon-btn" type="button" data-close="userResetModal" aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body">
+            <p class="hint" id="userResetInfo"></p>
+            <div class="field">
+                <label for="rTemporaryPassword">新临时密码</label>
+                <input type="password" id="rTemporaryPassword" autocomplete="new-password" aria-describedby="rPasswordHint" required>
+                <span class="hint" id="rPasswordHint">至少 8 个字符，不超过 72 个 UTF-8 字节。</span>
+            </div>
+            <p class="form-error hidden" id="userResetError" role="alert"></p>
+        </div>
+        <div class="modal-foot">
+            <button class="btn" type="button" data-close="userResetModal">取消</button>
+            <button class="btn btn-danger" type="submit" id="btnResetUserPassword">确认重置</button>
+        </div>
+    </form>
+</div>
+
 <!-- 二次确认（替代原生 confirm，保证样式统一且可被端到端测试驱动） -->
 <div class="modal hidden" id="confirmModal">
     <div class="modal-panel modal-panel-sm">
@@ -621,9 +802,11 @@
     </div>
 </div>
 
-<div class="toast hidden" id="toast"></div>
+<div class="toast hidden" id="toast" role="status"></div>
 
 <script src="/js/common.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/users.js"></script>
 <script src="/js/dashboard.js"></script>
 <script src="/js/device.js"></script>
 <script src="/js/monitor.js"></script>

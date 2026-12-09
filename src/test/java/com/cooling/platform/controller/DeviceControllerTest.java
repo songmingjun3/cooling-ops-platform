@@ -12,6 +12,7 @@ import com.cooling.platform.vo.ZoneGroupVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -47,6 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @since 1.0.0
  */
 @WebMvcTest(controllers = DeviceController.class)
+// 真实鉴权由端到端权限测试覆盖；这里只验证 Controller 协议契约。
+@AutoConfigureMockMvc(addFilters = false)
 @Import(JacksonConfig.class)
 @DisplayName("设备管理接口")
 class DeviceControllerTest {

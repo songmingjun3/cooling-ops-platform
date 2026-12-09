@@ -31,7 +31,7 @@
 | 水泵 Pump | 驱动冷却水 / 冷冻水循环（含冷冻水泵、冷却水泵） | `PM` |
 | 精密空调 Cooling Unit | 向 IT 设备提供冷量 | `CU` |
 
-运维人员（本系统仅「运维管理员」一种角色，不做多用户与权限管理）通过平台完成：设备台账维护、实时参数查看、异常告警处理、历史数据分析。
+系统要求登录，分为管理员、操作人员和普通人员。管理员负责系统与账号管理；操作人员可维护本人创建的设备及处理这些设备产生的告警，其他业务数据只读；普通人员只读。详见[用户权限与接口设计](docs/design/user-access-control.md)。
 
 ---
 
@@ -289,7 +289,12 @@ cd cooling-ops-platform
 # 2. 编译打包（首次会下载依赖）
 mvn clean package -DskipTests
 
-# 3. 启动（默认 dev 环境，端口 8080）
+# 3. 首次启动前，配置初始管理员（没有默认账号或默认密码）
+export COOLING_SECURITY_BOOTSTRAP_USERNAME=ops-admin
+read -r -s -p '初始管理员密码：' COOLING_SECURITY_BOOTSTRAP_PASSWORD; echo
+export COOLING_SECURITY_BOOTSTRAP_PASSWORD
+
+# 4. 启动（默认 dev 环境，端口 8080）
 mvn spring-boot:run
 # 或运行打包产物
 java -jar target/cooling-ops-platform.jar
@@ -297,19 +302,19 @@ java -jar target/cooling-ops-platform.jar
 
 启动成功后：
 
-- 主界面：<http://localhost:8080/>（运行总览、设备管理、运行监控、告警管理、数据分析五个页签）
-- 接口示例：<http://localhost:8080/api/devices?pageSize=5>
-- 数据库文件：`./data/cooling-ops.db`（首次启动自动创建，含 12 台示例设备）
+- 主界面：<http://localhost:8080/>。用初始管理员登录后，进入「用户管理」创建操作人员和普通人员。管理员新建或重置密码的账号须先改密。
+- 接口示例：<http://localhost:8080/api/devices?pageSize=5>。未登录返回 `401`；API 按[认证约定](docs/design/user-access-control.md#4-账号与认证接口)携带会话 Cookie，写请求还需携带 CSRF 令牌。
+- 数据库文件：默认 dev 为 `./data/cooling-ops-dev.db`，非 dev 默认为 `./data/cooling-ops.db`。仅全新数据库加载 12 台示例设备。旧库升级前先备份，历史设备不自动分配创建者。
 - 运行日志：`./logs/cooling-ops.log`
 
-> 若需重置数据，停止应用后删除 `data/cooling-ops-dev.db`，下次启动会重新建表并播种示例数据。
+> 初始管理员只在账号表为空时创建，应在成功建号后从部署配置中移除引导密码。生产部署使用 HTTPS 与 `prod` 配置（`--spring.profiles.active=prod`），会话 Cookie 强制启用 `Secure`。不要为重置账号而删除业务数据库。
 
 ### 常见问题
 
 | 现象 | 原因与处理 |
 | --- | --- |
 | 启动报 `Port xxxxx is already in use` | Spring Boot 会把环境变量 `SERVER_PORT` / `SERVER__PORT` 当作 `server.port`，覆盖 `application.yml`。显式指定端口即可：`mvn spring-boot:run -Dspring-boot.run.jvmArguments="-Dserver.port=8080"`，或先清掉该环境变量 |
-| 页面能打开但列表为空 | 打开浏览器控制台看 `/api/devices` 是否返回 `code:0`；若数据库被手工改坏，删库重启即可重新播种 |
+| 页面能打开但列表为空 | 确认已登录、账号已启用且不处于强制改密状态；检查 `/api/devices` 的状态码及服务日志。不要删除现有业务数据库 |
 | 中文乱码 | 确认运行环境为 UTF-8；项目已在 `application.yml` 与 `logback-spring.xml` 中强制 UTF-8 |
 
 ---
@@ -318,7 +323,7 @@ java -jar target/cooling-ops-platform.jar
 
 - 统一前缀 `/api`，资源名使用复数、小写中划线：`/api/devices`、`/api/alarms`、`/api/alarm-thresholds`；
 - 方法语义：`GET` 查询、`POST` 新增、`PUT` 修改、`DELETE` 删除、`PATCH` 状态变更（启停、告警处理）；
-- 请求与响应均为 `application/json; charset=UTF-8`；
+- JSON 请求与响应使用 `application/json; charset=UTF-8`，CSV 导出除外；登录后用 Cookie 保持会话，登录及写请求需要 CSRF 请求头；
 - 所有响应统一包装为 `Result`：
 
 ```json
@@ -329,7 +334,10 @@ java -jar target/cooling-ops-platform.jar
 | --- | --- |
 | `0` | 成功 |
 | `400` | 参数校验失败 / 业务规则不允许 |
-| `404` | 资源不存在（设备、告警、阈值） |
+| `401` | 未登录、会话已失效或登录失败 |
+| `403` | 当前角色、资源归属、改密状态或 CSRF 验证不允许 |
+| `404` | 资源不存在（设备、告警、阈值等） |
+| `409` | 账号名称冲突或违反账号管理约束 |
 | `500` | 系统内部错误 |
 
 > 响应体的 `code` 与 HTTP 状态码保持一致：失败时 HTTP 也返回 4xx/5xx，
@@ -364,18 +372,18 @@ java -jar target/cooling-ops-platform.jar
 | 数据 | `GET /api/logs/run` | 运行日志分页查询（PM-02） | ✅ |
 | 数据 | `GET /api/logs/alarm` | 告警日志按编号追踪（PM-03） | ✅ |
 
-**请求示例**
+**请求示例**（`COOKIE_JAR` 为登录后的 Cookie 文件，`CSRF_HEADER` 和 `CSRF_TOKEN` 来自登录后重新获取的 CSRF 响应）
 
 ```bash
 # 新增一台水泵（编号自动生成为 PM-005）
-curl -X POST http://localhost:8080/api/devices \
+curl -b "$COOKIE_JAR" -H "$CSRF_HEADER: $CSRF_TOKEN" -X POST http://localhost:8080/api/devices \
   -H "Content-Type: application/json" \
   -d '{"deviceType":"PUMP","deviceName":"3号冷冻水泵","manufacturer":"格兰富",
        "model":"NK150-400","installDate":"2025-01-10","zone":"A区",
        "params":{"pumpType":"CHILLED_WATER","flowRate":80,"head":32,"power":21,"speed":70}}'
 
 # 多条件查询：A 区运行中的冷水机组
-curl "http://localhost:8080/api/devices?zone=A区&status=RUNNING&deviceType=CHILLER"
+curl -b "$COOKIE_JAR" "http://localhost:8080/api/devices?zone=A区&status=RUNNING&deviceType=CHILLER"
 ```
 
 > `params` 的键名与需求文档 3.3 节属性名一致，传感器类参数直接传数值；未传的字段按类型默认值填充，传了未定义的键会返回 400 并指出具体键名。
@@ -489,7 +497,7 @@ chore(build): 升级 sqlite-jdbc 版本
 
 ## 十二、测试
 
-测试分四层，共 **110 个 JUnit 用例 + 53 个接口检查点 + 61 个界面检查点**，全部通过。执行：
+测试覆盖单元、Controller 协议、真实 HTTP 与数据库、接口巡检和浏览器操作。接口及界面巡检会修改测试数据，必须在独立测试实例上运行，并通过 `COOLING_E2E_USERNAME`、`COOLING_E2E_PASSWORD` 注入该实例的管理员凭据。
 
 ```bash
 mvn test                                    # 三层 JUnit 用例
@@ -505,9 +513,10 @@ node scripts/e2e-ui.js --url http://127.0.0.1:18082   # 端到端界面测试（
 | --- | --- | --- | --- |
 | 单元测试 | 纯逻辑：告警判定边界、参数校验红线、编号生成、CSV 转义 | JUnit 5 + Mockito，不起 Spring | 40 |
 | 接口测试 | 协议契约：路径、必填参数、统一响应、异常→HTTP 状态码 | `@WebMvcTest` + MockMvc，Mock 业务层 | 51 |
-| 功能测试 | 全链路：Controller → Service → Mapper → SQLite，含模块联动 | `@SpringBootTest(RANDOM_PORT)` + TestRestTemplate + 真实 SQLite | 19 |
-| 接口端到端 | 运行中实例的全量接口巡检与负向路径 | `scripts/e2e_verify.py`（Python 标准库） | 53 检查点 |
-| 界面端到端 | 用户可见行为：点击、填表、DOM 状态、控制台异常、响应式 | `scripts/e2e-ui.js`（Node + CDP 驱动真实浏览器） | 60 检查点 |
+| 功能测试 | 全链路：业务模块联动、登录及三角色权限 | `@SpringBootTest(RANDOM_PORT)` + TestRestTemplate + 真实 SQLite | 24 |
+| 迁移测试 | 旧库保留、样例数据仅初始化一次、归属与编号保护 | 隔离的 SQLite 测试库 | 2 |
+| 接口端到端 | 登录后巡检全部业务模块及异常路径 | `scripts/e2e_verify.py`（Python 标准库） | 54 检查点 |
+| 界面端到端 | 业务页面、角色登录、开户及改密、响应式布局 | `scripts/e2e-ui.js`（Node + CDP 驱动真实浏览器） | 67 检查点 |
 
 ### 12.2 覆盖清单
 
@@ -618,7 +627,7 @@ node scripts/e2e-ui.js --url http://127.0.0.1:18082
    处理方式：温度正常带以表 3.3 为准，告警阈值全部落在 `alarm_threshold` 表中可配置；模拟采集区间取 `6.5–17.5℃` 以覆盖「正常 / 越界」两种演示场景。
 2. **PM-01 持久化方式**：文档要求「程序退出时保存到文件」，本项目改用 SQLite 实时持久化（见 3.4 节说明）。
 3. **UI 形态**：文档 6 章为控制台界面参考，本项目改为 Web 界面（Spring MVC 托管静态页面 + REST 接口），交互流程与菜单结构保持一致。
-4. **用户与权限**：文档 2.2 明确仅「运维管理员」一种角色且无需登录，故本期不实现认证鉴权。
+4. **用户与权限**：原需求文档 2.2 仅定义一种角色；当前按新增需求实行登录和三角色权限，详见[用户权限与接口设计](docs/design/user-access-control.md)。
 
 ---
 

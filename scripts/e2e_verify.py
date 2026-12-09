@@ -5,8 +5,11 @@
 覆盖需求文档 FM / MM / AM / PM / AN 五大模块的接口级验证。
 用法：python scripts/e2e_verify.py [base_url]
 默认 base_url = http://127.0.0.1:18081
+通过环境变量 COOLING_E2E_USERNAME / COOLING_E2E_PASSWORD 提供测试管理员凭据。
 """
+import http.cookiejar
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -16,6 +19,8 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18081"
 
 PASSED = []
 FAILED = []
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+CSRF = {}
 
 
 def call(method, path, body=None, raw=False):
@@ -23,12 +28,14 @@ def call(method, path, body=None, raw=False):
     url = BASE + path
     data = None
     headers = {"Accept": "application/json"}
+    if method not in ("GET", "HEAD"):
+        headers.update(CSRF)
     if body is not None:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json; charset=UTF-8"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with OPENER.open(req, timeout=30) as resp:
             text = resp.read().decode("utf-8")
             return resp.status, (text if raw else json.loads(text))
     except urllib.error.HTTPError as e:
@@ -51,6 +58,31 @@ def check(name, cond, detail=""):
 def section(title):
     print("\n=== %s ===" % title)
 
+
+# ---------------------------------------------------------------- 登录
+section("认证（测试管理员）")
+username = os.environ.get("COOLING_E2E_USERNAME")
+password = os.environ.get("COOLING_E2E_PASSWORD")
+if not username or not password:
+    sys.exit("请设置 COOLING_E2E_USERNAME 和 COOLING_E2E_PASSWORD（使用独立的测试实例）。")
+
+
+def refresh_csrf():
+    status, result = call("GET", "/api/auth/csrf")
+    if status != 200 or result.get("code") != 0:
+        sys.exit("无法获取 CSRF 令牌，确认测试实例已启动。")
+    token = result["data"]
+    CSRF.clear()
+    CSRF[token["headerName"]] = token["token"]
+
+
+refresh_csrf()
+st, r = call("POST", "/api/auth/login", {"username": username, "password": password})
+if st != 200 or r.get("data", {}).get("role") != "ADMIN" or r["data"].get("mustChangePassword"):
+    sys.exit("登录失败，或该账户不是可用的管理员；临时密码账户请先完成改密。")
+handler_username = r["data"]["username"]
+refresh_csrf()
+check("AUTH 管理员登录成功", True)
 
 # ---------------------------------------------------------------- MM 运行监控
 section("MM 运行监控（MM-01 ~ MM-05）")
@@ -133,18 +165,18 @@ if unhandled:
     alarm_id = unhandled[0]["id"]
     alarm_no = unhandled[0]["alarmNo"]
     st, r = call("PATCH", "/api/alarms/%s/handle" % alarm_id,
-                 {"handler": "张工", "measure": "已调高冷机负载并清洗冷凝器"})
+                 {"measure": "已调高冷机负载并清洗冷凝器"})
     check("AM-04 处理告警", st == 200 and r["code"] == 0, "-> %s" % alarm_no)
     st, r = call("GET", "/api/alarms?status=HANDLED&pageSize=50")
     handled = r["data"]["list"] if st == 200 and r["code"] == 0 else []
     check("AM-04 处理结果是已处理",
-          any(a["id"] == alarm_id for a in handled), "-> 已处理 %d 条" % len(handled))
+          any(a["id"] == alarm_id and a.get("handler") == handler_username for a in handled), "-> 已处理 %d 条" % len(handled))
     st, r = call("PATCH", "/api/alarms/%s/handle" % alarm_id,
-                 {"handler": "张工", "measure": "重复处理"})
+                 {"measure": "重复处理"})
     check("AM-04 重复处理被拒绝", st == 400 and r["code"] == 400,
           "-> %s" % (r.get("message") if isinstance(r, dict) else r))
-    st, r = call("PATCH", "/api/alarms/%s/handle" % alarm_id, {"handler": "", "measure": ""})
-    check("AM-04 处理人为空被拦截", st == 400 and r["code"] == 400,
+    st, r = call("PATCH", "/api/alarms/%s/handle" % alarm_id, {"measure": ""})
+    check("AM-04 处理措施为空被拦截", st == 400 and r["code"] == 400,
           "-> %s" % (r.get("message") if isinstance(r, dict) else r))
 
 st, r = call("GET", "/api/alarms?alarmLevel=CRITICAL&pageNum=1&pageSize=5")
@@ -225,7 +257,7 @@ if origin:
     st, r = call("GET", "/api/alarms?status=UNHANDLED&pageSize=100")
     for a in (r["data"]["list"] if st == 200 and r["code"] == 0 else []):
         call("PATCH", "/api/alarms/%s/handle" % a["id"],
-             {"handler": "E2E", "measure": "分级验证前清理"})
+             {"measure": "分级验证前清理"})
 
     # 把供水温度阈值临时改到 0.1℃ 并升级为 CRITICAL，触发一次采集
     st, r = call("PUT", "/api/alarm-thresholds/%s" % origin["id"], {

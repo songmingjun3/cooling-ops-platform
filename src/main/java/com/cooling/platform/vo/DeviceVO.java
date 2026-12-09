@@ -19,6 +19,9 @@ public class DeviceVO {
     /** 设备编号。 */
     private String deviceId;
 
+    /** 当前用户是否可编辑、启停或删除；仍须满足设备状态等业务条件。 */
+    private boolean canManage;
+
     /** 设备名称。 */
     private String deviceName;
 

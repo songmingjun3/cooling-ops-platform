@@ -399,8 +399,8 @@
             return;
         }
         box.innerHTML = list.map(function (a) {
-            var action = a.status === 'UNHANDLED'
-                ? '<button class="btn btn-sm" data-dash-handle="' + a.id + '">处理</button>'
+            var action = a.canHandle === true
+                ? '<button class="btn btn-sm" data-dash-handle="' + escapeHtml(a.id) + '">处理</button>'
                 : '<span class="hint">' + escapeHtml(dash(a.handler)) + '</span>';
             return '<li class="alarm-mini-item">'
                 + '<span class="badge badge-' + escapeHtml(a.alarmLevel) + '">'
@@ -421,20 +421,21 @@
 
     /* ------------------------------ 加载 ------------------------------ */
 
+    function loadPart(url, fallback) {
+        return request(url).catch(function (err) {
+            if (err.stale || err.status === 403) {
+                throw err;
+            }
+            return fallback;
+        });
+    }
+
     function load() {
         return Promise.all([
-            request('/api/devices?pageSize=200').catch(function () {
-                return {list: []};
-            }),
-            request('/api/statistics/overview').catch(function () {
-                return null;
-            }),
-            request('/api/alarms?pageNum=1&pageSize=5').catch(function () {
-                return {list: []};
-            }),
-            request('/api/monitor/devices?deviceType=PUMP').catch(function () {
-                return [];
-            })
+            loadPart('/api/devices?pageSize=200', {list: []}),
+            loadPart('/api/statistics/overview', null),
+            loadPart('/api/alarms?pageNum=1&pageSize=5', {list: []}),
+            loadPart('/api/monitor/devices?deviceType=PUMP', [])
         ]).then(function (res) {
             state.devices = (res[0] && res[0].list) || [];
             state.overview = res[1];
@@ -449,8 +450,10 @@
             renderRecentAlarms();
             App.markUpdated();
         }).catch(function (err) {
-            $('topology').innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
-            toast(err.message, 'error');
+            if (!err.stale) {
+                $('topology').innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
+                toast(err.message, 'error');
+            }
         });
     }
 
@@ -509,10 +512,26 @@
         $('recentAlarms').addEventListener('click', function (e) {
             var btn = e.target.closest('[data-dash-handle]');
             if (btn && App.openHandleAlarm) {
-                App.openHandleAlarm(Number(btn.getAttribute('data-dash-handle')));
+                App.openHandleAlarm(state.alarms.find(function (alarm) {
+                    return String(alarm.id) === btn.dataset.dashHandle;
+                }));
             }
         });
 
+        document.addEventListener('session:cleared', function () {
+            state.devices = [];
+            state.overview = null;
+            state.alarms = [];
+            state.pumps = [];
+            state.loaded = false;
+            ['kpiTotal', 'kpiRunning', 'kpiAbnormal', 'kpiMaintenance', 'kpiAlarm', 'kpiZone'].forEach(function (id) {
+                $(id).textContent = '-';
+            });
+            ['topology', 'typeMatrix', 'zoneSummary'].forEach(function (id) {
+                $(id).innerHTML = '<p class="empty">加载中…</p>';
+            });
+            $('recentAlarms').innerHTML = '<li class="empty">加载中…</li>';
+        });
         document.addEventListener('tab:shown', function (e) {
             if (e.detail === 'dashboard') {
                 load();

@@ -51,6 +51,9 @@ public interface MonitorService {
      */
     CollectResultVO collectOnce();
 
+    /** 仅管理员可手动触发；内部定时任务使用 collectOnce。 */
+    CollectResultVO collectManually();
+
     /**
      * 清理过期的采集数据与运行日志。
      *
