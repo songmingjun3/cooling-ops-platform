@@ -17,7 +17,7 @@ import java.util.Map;
  * 子类专有属性通过 {@code params} 传递，键名与需求文档 3.3 节的属性名一致，
  * 未传的字段由 {@code DeviceFactory} 填充默认值。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

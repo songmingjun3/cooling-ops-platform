@@ -8,7 +8,7 @@ import lombok.Getter;
  * <p>{@code prefix} 用于生成设备编号（需求文档 3.1：设备类型前缀-序号，如 CH-001），
  * 新增设备类型时只需在此扩展并使用对应的类与 Mapper，无需修改既有逻辑。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

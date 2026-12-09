@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * 日志查询业务实现。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Service

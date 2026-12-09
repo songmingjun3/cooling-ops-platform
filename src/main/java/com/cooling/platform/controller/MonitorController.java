@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * 设备运行监控接口（需求文档 4.2，MM-01 ~ MM-05）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @Slf4j

@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 /**
  * 「大于阈值」规则：参数高于上限时触发（如冷冻水供水温度 &gt; 16℃）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Component

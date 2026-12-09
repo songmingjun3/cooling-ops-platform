@@ -8,7 +8,7 @@ import javax.validation.constraints.Size;
 /**
  * 告警处理请求（AM-04）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

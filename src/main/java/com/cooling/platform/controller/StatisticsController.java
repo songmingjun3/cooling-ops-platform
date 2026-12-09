@@ -14,7 +14,7 @@ import javax.validation.Valid;
 /**
  * 数据分析接口（需求文档 4.5，AN-01 / AN-02）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @RestController

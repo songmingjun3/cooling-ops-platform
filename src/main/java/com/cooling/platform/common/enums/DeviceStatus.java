@@ -7,7 +7,7 @@ import lombok.Getter;
  *
  * <p>存储于数据库时直接使用枚举名，保证与需求文档定义一致。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

@@ -5,7 +5,7 @@ import lombok.Data;
 /**
  * 一次模拟采集的执行结果（MM-05）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

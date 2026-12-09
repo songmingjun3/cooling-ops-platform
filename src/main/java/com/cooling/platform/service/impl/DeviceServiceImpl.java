@@ -31,7 +31,7 @@ import java.util.Map;
 /**
  * 设备管理业务实现。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Slf4j

@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 日志查询接口（需求文档 PM-02 / PM-03）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @RestController

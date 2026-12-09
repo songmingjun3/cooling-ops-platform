@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 告警管理与阈值配置接口测试（AM-01 ~ AM-05）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @WebMvcTest(controllers = {AlarmController.class, AlarmThresholdController.class})

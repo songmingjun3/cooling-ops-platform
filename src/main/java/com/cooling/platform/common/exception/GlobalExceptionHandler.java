@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  * <p>响应体的 {@code code} 与 HTTP 状态码保持一致（400 / 404 / 500），
  * 便于前端与接口测试直接按 HTTP 语义判断成败，无需解析业务码。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Slf4j

@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 设备运行统计视图（AN-01）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

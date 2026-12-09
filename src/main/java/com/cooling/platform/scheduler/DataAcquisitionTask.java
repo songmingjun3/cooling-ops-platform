@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * <p>按配置的周期为所有 RUNNING 状态设备生成模拟量测值、写入采集数据与运行日志，
  * 并触发告警检测（AM-02）。单次任务异常只记录日志，不中断后续调度。</p>
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Slf4j

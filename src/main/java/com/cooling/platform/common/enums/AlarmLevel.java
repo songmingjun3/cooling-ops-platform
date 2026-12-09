@@ -5,7 +5,7 @@ import lombok.Getter;
 /**
  * 告警级别枚举（需求文档 AM-05）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

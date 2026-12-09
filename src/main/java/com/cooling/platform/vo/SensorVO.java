@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 传感器视图对象（MM-01 设备详情中的运行参数）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

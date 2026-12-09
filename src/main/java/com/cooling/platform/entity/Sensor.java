@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * 每次采集在 [{@code minValue}, {@code maxValue}] 之间随机波动，从而既能模拟真实运行，
  * 又能在需要时通过超阈值配置触发告警。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

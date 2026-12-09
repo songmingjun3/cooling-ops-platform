@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  *
  * <p>保存触发时的设备名与参数名快照，即使设备后续被删除，历史告警仍可追溯。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

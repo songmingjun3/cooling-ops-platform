@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 /**
  * 设备编号生成器单元测试（FM-01 自动生成设备编号）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @DisplayName("设备编号生成器")

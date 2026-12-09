@@ -16,7 +16,7 @@ import java.time.format.DateTimeFormatter;
  * <p>统一 JSON 中的时间格式，避免前端分别处理 ISO 与自定义格式：
  * 日期 {@code yyyy-MM-dd}，日期时间 {@code yyyy-MM-dd HH:mm:ss}。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Configuration

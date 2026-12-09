@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * <p>阈值不硬编码在代码中，运维人员可按设备类型与参数自由配置，
  * 满足需求文档 5.3「告警规则应支持灵活配置」。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

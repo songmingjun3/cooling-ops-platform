@@ -13,7 +13,7 @@ import java.util.List;
  * <p>只负责 {@code device} 与 {@code sensor_data} 的 SQL 映射，不含业务判断。
  * 对应 SQL 见 {@code resources/mapper/DeviceMapper.xml}。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Mapper

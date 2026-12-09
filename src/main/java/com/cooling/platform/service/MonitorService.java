@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 设备运行监控业务接口（需求文档 4.2，MM-01 ~ MM-05）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 public interface MonitorService {

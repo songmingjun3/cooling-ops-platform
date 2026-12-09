@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 数据分析与数据持久化接口测试（AN-01 / AN-02、PM-02 / PM-03）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @WebMvcTest(controllers = {StatisticsController.class, LogController.class})

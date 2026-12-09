@@ -7,7 +7,7 @@ import java.util.List;
  *
  * <p>输出带 UTF-8 BOM 与 CRLF 换行，保证用 Excel / WPS 直接双击打开时中文不乱码。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 public final class CsvExporter {

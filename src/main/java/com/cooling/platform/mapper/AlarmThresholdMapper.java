@@ -17,7 +17,7 @@ import java.util.List;
  *
  * <p>本表 SQL 均为简单单表操作，按项目约定使用注解映射（复杂动态 SQL 才用 XML）。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Mapper

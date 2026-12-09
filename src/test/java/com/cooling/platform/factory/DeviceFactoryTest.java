@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>单表继承下子类专有属性走 {@code params} JSON，工厂负责把弱类型 Map
  * 转成强类型字段并执行边界校验，是防止脏数据入库的最后一道关口。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @DisplayName("设备工厂")

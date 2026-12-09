@@ -39,7 +39,7 @@ import java.util.Map;
  *   <li>DTO → {@link Device}：新增 / 修改时的字段搬运。</li>
  * </ol>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Slf4j

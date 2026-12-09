@@ -28,7 +28,7 @@ import java.util.Map;
  * <p>新增设备类型时，除新增子类外只需在 {@link #create(DeviceType)} 与对应的
  * {@code applyXxx} 方法中补充分支，既有的查询、列表与分组逻辑无需改动。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Component

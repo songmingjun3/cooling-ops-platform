@@ -9,7 +9,7 @@ import javax.validation.constraints.NotBlank;
 /**
  * 温度趋势查询条件（AN-02）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 设备运行日志数据访问接口（PM-02）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Mapper

@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
  *
  * <p>每台设备每个参数每次采集写一行，用于趋势查询（AN-02）与历史回溯。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 冷却塔（需求文档 3.3）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

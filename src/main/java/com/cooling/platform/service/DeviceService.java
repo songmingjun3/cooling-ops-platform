@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 设备管理业务接口（需求文档 4.1，FM-01 ~ FM-06）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 public interface DeviceService {

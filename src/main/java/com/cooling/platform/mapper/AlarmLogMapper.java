@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 告警流水日志数据访问接口（PM-03）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Mapper

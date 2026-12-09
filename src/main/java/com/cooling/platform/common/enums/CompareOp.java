@@ -8,7 +8,7 @@ import lombok.Getter;
  * <p>每种比较方式对应 {@code rule} 包中的一个策略实现，新增比较方式只需
  * 增加枚举值与对应策略类，既有检测流程无需修改。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

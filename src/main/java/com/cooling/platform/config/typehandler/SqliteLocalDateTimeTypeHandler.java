@@ -18,7 +18,7 @@ import java.time.format.DateTimeParseException;
  * <p>统一以 {@code yyyy-MM-dd HH:mm:ss} 文本存储，与 SQL 中
  * {@code datetime('now','localtime')} 的默认输出格式保持一致，便于直接比较与排序。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @MappedTypes(LocalDateTime.class)

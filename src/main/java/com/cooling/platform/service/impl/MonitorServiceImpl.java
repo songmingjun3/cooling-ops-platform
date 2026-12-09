@@ -32,7 +32,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>模拟采集采用「随机游走」：每次在当前值基础上小幅波动，并限制在传感器合理区间内，
  * 使设备状态看起来连续可信；同时以较小概率放大步长，用于演示越限告警。</p>
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Slf4j

@@ -14,7 +14,7 @@ import java.util.Map;
  * <p>启动时把所有 {@link AlarmRule} 实现按比较方式登记，检测流程按需取用；
  * 新增规则只需实现接口并标注 {@code @Component}，此处无需改动。</p>
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Component

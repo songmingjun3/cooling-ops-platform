@@ -13,7 +13,7 @@ import javax.validation.constraints.Size;
 /**
  * 告警阈值新增 / 修改请求（AM-01）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

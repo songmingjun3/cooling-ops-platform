@@ -18,7 +18,7 @@ import java.time.format.DateTimeParseException;
  * sqlite-jdbc 的 {@code getObject(Class)} 对 JSR-310 支持不完整，
  * 因此显式实现「文本 ↔ LocalDate」的转换，保证跨驱动版本稳定。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @MappedTypes(LocalDate.class)

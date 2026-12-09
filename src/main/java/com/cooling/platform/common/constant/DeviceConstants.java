@@ -5,7 +5,7 @@ package com.cooling.platform.common.constant;
  *
  * <p>集中管理设备业务中的固定取值，避免散落的魔法值。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 public final class DeviceConstants {

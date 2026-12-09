@@ -18,7 +18,7 @@ import javax.validation.Valid;
 /**
  * 告警管理接口（需求文档 4.3，AM-03 / AM-04）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @RestController

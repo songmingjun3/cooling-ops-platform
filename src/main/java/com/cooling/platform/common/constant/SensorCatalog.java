@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>波动区间参考需求文档 3.3 节的参数说明，并适度放宽以保证模拟采集
  * （MM-05）既能覆盖正常工况、也能演示越界告警。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 public final class SensorCatalog {

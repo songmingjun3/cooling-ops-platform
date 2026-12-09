@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 告警规则策略的单元测试（AM-02 判定逻辑、AM-05 分级无关性）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @DisplayName("告警规则策略")

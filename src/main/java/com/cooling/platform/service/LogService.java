@@ -7,7 +7,7 @@ import com.cooling.platform.vo.RunLogVO;
 /**
  * 日志查询业务接口（需求文档 PM-02 / PM-03）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 public interface LogService {

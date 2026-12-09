@@ -11,7 +11,7 @@ import javax.validation.constraints.Min;
 /**
  * 告警查询条件（AM-03）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

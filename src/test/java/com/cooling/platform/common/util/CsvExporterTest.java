@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>重点验证两件容易出错的事：Excel 打开中文必须依赖 UTF-8 BOM；
  * 含逗号、引号、换行的字段必须正确转义，否则列会错位。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @DisplayName("CSV 导出工具")

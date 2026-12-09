@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * 只装配 MVC 层组件，若把扫描注解写在启动类上会连带创建 Mapper Bean，
  * 导致接口测试因缺少 {@code SqlSessionFactory} 而启动失败。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @EnableScheduling

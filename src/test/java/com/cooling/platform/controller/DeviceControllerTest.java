@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>只装配 MVC 层并 Mock 业务层，聚焦协议契约：路径、必填参数、
  * 统一响应结构、异常到 HTTP 状态码的映射。</p>
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @WebMvcTest(controllers = DeviceController.class)

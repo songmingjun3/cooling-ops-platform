@@ -8,7 +8,7 @@ import lombok.Getter;
  * <p>用于表达「可预期的业务失败」（如设备不存在、设备编号重复、状态不允许操作），
  * 由 {@link GlobalExceptionHandler} 统一转换为标准响应，避免在各层写重复的 try-catch。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

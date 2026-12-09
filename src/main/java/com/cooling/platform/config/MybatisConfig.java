@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>把 {@code @MapperScan} 从启动类中剥离出来，使 {@code @WebMvcTest}
  * 这类切片测试只装配 MVC 组件时不会被迫创建 Mapper Bean。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Configuration

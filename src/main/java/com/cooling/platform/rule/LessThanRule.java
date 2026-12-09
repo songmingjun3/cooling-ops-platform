@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 /**
  * 「小于阈值」规则：参数低于下限时触发（如冷却塔水流量 &lt; 80 m³/h）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Component

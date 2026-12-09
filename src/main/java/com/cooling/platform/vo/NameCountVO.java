@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 /**
  * 「名称 - 数量」统计项（AN-01 的按类型 / 按状态 / 按区域维度）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

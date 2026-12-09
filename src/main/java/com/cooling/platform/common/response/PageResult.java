@@ -12,7 +12,7 @@ import java.util.List;
  * <p>与 {@link Result} 组合使用：{@code Result<PageResult<DeviceVO>>}。</p>
  *
  * @param <T> 列表元素类型
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

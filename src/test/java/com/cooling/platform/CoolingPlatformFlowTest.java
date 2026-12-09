@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>用例按顺序执行，共享一条“新建设备”的主线，避免重复造数据。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

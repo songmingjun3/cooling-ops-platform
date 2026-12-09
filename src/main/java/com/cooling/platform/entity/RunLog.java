@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
  *
  * <p>每个采集周期为运行中的设备写入一条参数快照，用于运行过程追溯。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

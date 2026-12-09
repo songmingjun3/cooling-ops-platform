@@ -13,7 +13,7 @@ import javax.validation.constraints.Min;
  *
  * <p>各条件之间为「与」关系，全部为空表示查询全部设备。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * 本类只负责与 {@code device} 表一一对应，不承载业务行为；业务层通过
  * {@code DeviceConverter} 将其还原为 {@link Device} 及其子类。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

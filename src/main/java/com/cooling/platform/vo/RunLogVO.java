@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 运行日志视图（PM-02）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

@@ -1,3 +1,4 @@
+# @author 宋明军
 spring:
   datasource:
     url: jdbc:sqlite:./data/cooling-ops-dev.db

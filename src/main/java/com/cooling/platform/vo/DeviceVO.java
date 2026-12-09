@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  *
  * <p>只暴露列表展示所需字段，不包含子类专有参数详情，避免列表接口返回过大数据量。</p>
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

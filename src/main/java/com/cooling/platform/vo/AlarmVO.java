@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 告警视图对象（AM-03）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

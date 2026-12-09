@@ -9,7 +9,7 @@ import com.cooling.platform.entity.AlarmThreshold;
  * <p>采集到新数据后，由检测流程遍历已启用的阈值，交由对应的规则实现判断是否触发，
  * 从而把「怎么判」与「何时判、判完做什么」解耦，满足需求文档 5.3 的可扩展性要求。</p>
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 public interface AlarmRule {

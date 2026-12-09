@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 /**
  * 趋势图数据点（AN-02）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data

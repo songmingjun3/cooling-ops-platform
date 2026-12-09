@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  * {@code |实际值 - 额定值| / 额定值 > 允许百分比 / 100}，
  * 其中额定值取阈值配置的 {@code thresholdValue} 字段（因此该规则要求额定值大于 0）。</p>
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 @Component

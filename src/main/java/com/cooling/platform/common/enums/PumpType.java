@@ -5,7 +5,7 @@ import lombok.Getter;
 /**
  * 水泵类型枚举（需求文档 3.3：冷冻水泵 / 冷却水泵）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

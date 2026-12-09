@@ -7,7 +7,7 @@ import com.cooling.platform.vo.TrendVO;
 /**
  * 数据分析业务接口（需求文档 4.5，AN-01 / AN-02）。
  *
- * @author 项目组
+ * @author 张鑫
  * @since 1.0.0
  */
 public interface StatisticsService {

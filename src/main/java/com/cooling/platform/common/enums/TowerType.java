@@ -5,7 +5,7 @@ import lombok.Getter;
 /**
  * 冷却塔类型枚举（需求文档 3.3：开式 / 闭式）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Getter

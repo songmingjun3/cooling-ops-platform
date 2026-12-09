@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * 告警阈值配置接口（需求文档 4.3，AM-01）。
  *
- * @author 项目组
+ * @author 周宇坤
  * @since 1.0.0
  */
 @RestController

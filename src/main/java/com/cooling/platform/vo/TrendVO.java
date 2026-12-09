@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 温度趋势视图（AN-02）。
  *
- * @author 项目组
+ * @author 宋明军
  * @since 1.0.0
  */
 @Data
