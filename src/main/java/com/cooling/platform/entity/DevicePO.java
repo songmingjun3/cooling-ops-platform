@@ -21,6 +21,9 @@ public class DevicePO {
     /** 设备编号，如 CH-001。 */
     private String deviceId;
 
+    /** 写入后不可更改的建档账号 ID。 */
+    private Long createdByUserId;
+
     /** 设备类型枚举名，如 CHILLER。 */
     private String deviceType;
 

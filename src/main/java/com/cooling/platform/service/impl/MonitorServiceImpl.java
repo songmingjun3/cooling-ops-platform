@@ -12,7 +12,9 @@ import com.cooling.platform.entity.SensorData;
 import com.cooling.platform.mapper.DeviceMapper;
 import com.cooling.platform.mapper.RunLogMapper;
 import com.cooling.platform.mapper.SensorDataMapper;
+import com.cooling.platform.security.SecurityAudit;
 import com.cooling.platform.service.AlarmService;
+import com.cooling.platform.service.BusinessAccess;
 import com.cooling.platform.service.MonitorService;
 import com.cooling.platform.vo.CollectResultVO;
 import com.cooling.platform.vo.DeviceDetailVO;
@@ -61,6 +63,8 @@ public class MonitorServiceImpl implements MonitorService {
 
     private final AlarmService alarmService;
 
+    private final SecurityAudit audit;
+
     /**
      * 构造业务实现。
      *
@@ -69,17 +73,20 @@ public class MonitorServiceImpl implements MonitorService {
      * @param runLogMapper     运行日志数据访问接口
      * @param deviceConverter  设备转换器
      * @param alarmService     告警业务接口
+     * @param audit            安全审计
      */
     public MonitorServiceImpl(DeviceMapper deviceMapper,
                               SensorDataMapper sensorDataMapper,
                               RunLogMapper runLogMapper,
                               DeviceConverter deviceConverter,
-                              AlarmService alarmService) {
+                              AlarmService alarmService,
+                              SecurityAudit audit) {
         this.deviceMapper = deviceMapper;
         this.sensorDataMapper = sensorDataMapper;
         this.runLogMapper = runLogMapper;
         this.deviceConverter = deviceConverter;
         this.alarmService = alarmService;
+        this.audit = audit;
     }
 
     @Override
@@ -110,6 +117,8 @@ public class MonitorServiceImpl implements MonitorService {
     @Transactional(rollbackFor = Exception.class)
     public void start(String deviceId) {
         Device device = requireDevice(deviceId);
+        BusinessAccess.requireManager(device.getCreatedByUserId());
+        deviceId = device.getDeviceId();
         DeviceStatus status = device.getStatus();
         if (DeviceStatus.RUNNING == status) {
             throw new BusinessException(400, "设备已在运行中，无需重复启动: " + deviceId);
@@ -132,6 +141,8 @@ public class MonitorServiceImpl implements MonitorService {
     @Transactional(rollbackFor = Exception.class)
     public void stop(String deviceId) {
         Device device = requireDevice(deviceId);
+        BusinessAccess.requireManager(device.getCreatedByUserId());
+        deviceId = device.getDeviceId();
         DeviceStatus status = device.getStatus();
         if (DeviceStatus.STOPPED == status) {
             throw new BusinessException(400, "设备已停机，无需重复操作: " + deviceId);
@@ -147,6 +158,15 @@ public class MonitorServiceImpl implements MonitorService {
         deviceMapper.updateStatus(deviceId, DeviceStatus.STOPPED.name());
         deviceMapper.updateParams(deviceId, deviceConverter.toPO(device).getParams());
         log.info("设备停机: id={}, name={}", deviceId, device.getDeviceName());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CollectResultVO collectManually() {
+        BusinessAccess.requireAdmin();
+        CollectResultVO result = collectOnce();
+        audit.success("MONITOR_COLLECT", "all-running-devices");
+        return result;
     }
 
     @Override

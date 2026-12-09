@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS device (
     zone          TEXT,
     params        TEXT,                          -- 子类专有属性 JSON，如 {"coolingCapacity":130.0,...}
     create_time   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    update_time   TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    update_time   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    created_by_user_id INTEGER REFERENCES app_user(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_device_type   ON device (device_type);
@@ -84,7 +85,8 @@ CREATE TABLE IF NOT EXISTS alarm (
     trigger_time    TEXT NOT NULL,
     handler         TEXT,
     handle_time     TEXT,
-    handle_measure  TEXT
+    handle_measure  TEXT,
+    device_creator_user_id INTEGER REFERENCES app_user(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_alarm_device   ON alarm (device_id);

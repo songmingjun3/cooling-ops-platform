@@ -2,7 +2,8 @@ package com.cooling.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -11,18 +12,14 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +45,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author 宋明军
  * @since 1.0.0
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "cooling.security.bootstrap.username=flow-admin",
+        "cooling.security.bootstrap.password=Flow-Admin-Password-2026"
+})
 @ActiveProfiles("test")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -64,8 +64,10 @@ class CoolingPlatformFlowTest {
     /** 阈值恢复用：供水温度原始阈值。 */
     private static final double ORIGIN_THRESHOLD = 16.0;
 
-    @Autowired
-    private TestRestTemplate rest;
+    @LocalServerPort
+    private int port;
+
+    private AuthenticatedApiClient api;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -86,15 +88,17 @@ class CoolingPlatformFlowTest {
         }
     }
 
-    /**
-     * 每个用例前把请求工厂换成 Apache HttpClient。
-     *
-     * <p>JDK 自带的 {@code HttpURLConnection} 不支持 PATCH，会抛
-     * {@code Invalid HTTP method: PATCH}；而告警处理接口正是 PATCH 语义。</p>
-     */
-    @BeforeEach
-    void usePatchCapableClient() {
-        rest.getRestTemplate().setRequestFactory(new HttpComponentsClientHttpRequestFactory());
+    @BeforeAll
+    void signIn() throws IOException {
+        api = new AuthenticatedApiClient(port, objectMapper);
+        api.login("flow-admin", "Flow-Admin-Password-2026");
+    }
+
+    @AfterAll
+    void closeClient() throws IOException {
+        if (api != null) {
+            api.close();
+        }
     }
 
     // ------------------------------------------------------------------
@@ -102,12 +106,7 @@ class CoolingPlatformFlowTest {
     // ------------------------------------------------------------------
 
     private JsonNode request(HttpMethod method, String path, Object body) throws IOException {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Object> entity = new HttpEntity<>(body, headers);
-
-        ResponseEntity<String> response = rest.exchange(
-                URI.create(path), method, entity, String.class);
+        ResponseEntity<String> response = api.request(method, path, body);
         String text = response.getBody();
         assertNotNull(text, "响应体不应为空: " + path);
         return objectMapper.readTree(text);
@@ -122,10 +121,7 @@ class CoolingPlatformFlowTest {
     }
 
     private int statusOf(HttpMethod method, String path, Object body) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return rest.exchange(URI.create(path), method, new HttpEntity<>(body, headers), String.class)
-                .getStatusCodeValue();
+        return api.request(method, path, body).getStatusCodeValue();
     }
 
     private static Map<String, Object> body(Object... kv) {
@@ -235,10 +231,8 @@ class CoolingPlatformFlowTest {
     @Order(7)
     @DisplayName("MM-03 重复启动被状态机拒绝，返回 400 与中文提示")
     void shouldRejectDuplicateStart() throws IOException {
-        HttpHeaders headers = new HttpHeaders();
-        ResponseEntity<String> response = rest.exchange(
-                URI.create("/api/monitor/devices/" + probeId + "/start"),
-                HttpMethod.POST, new HttpEntity<>(headers), String.class);
+        ResponseEntity<String> response = api.request(HttpMethod.POST,
+                "/api/monitor/devices/" + probeId + "/start", null);
         assertEquals(400, response.getStatusCodeValue());
         assertTrue(response.getBody().contains("已在运行中"), "应返回中文业务提示: " + response.getBody());
     }
@@ -357,12 +351,8 @@ class CoolingPlatformFlowTest {
         long alarmId = unhandled.get("list").get(0).get("id").asLong();
         String alarmNo = unhandled.get("list").get(0).get("alarmNo").asText();
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Map<String, Object> payload = body("handler", "张工", "measure", "调高冷机负载并清洗冷凝器");
-        ResponseEntity<String> response = rest.exchange(
-                URI.create("/api/alarms/" + alarmId + "/handle"),
-                HttpMethod.PATCH, new HttpEntity<>(payload, headers), String.class);
+        Map<String, Object> payload = body("measure", "调高冷机负载并清洗冷凝器");
+        ResponseEntity<String> response = api.request(HttpMethod.PATCH, "/api/alarms/" + alarmId + "/handle", payload);
         assertEquals(200, response.getStatusCodeValue());
 
         JsonNode handled = get("/api/alarms?status=HANDLED&pageSize=50").get("data");
@@ -370,16 +360,14 @@ class CoolingPlatformFlowTest {
         for (JsonNode a : handled.get("list")) {
             if (a.get("id").asLong() == alarmId) {
                 found = true;
-                assertEquals("张工", a.get("handler").asText());
+                assertEquals("flow-admin", a.get("handler").asText());
                 assertFalse(a.get("handleTime").isNull(), "处理时间应被记录");
                 assertEquals("调高冷机负载并清洗冷凝器", a.get("handleMeasure").asText());
             }
         }
         assertTrue(found, "处理后的告警应出现在已处理列表");
 
-        ResponseEntity<String> again = rest.exchange(
-                URI.create("/api/alarms/" + alarmId + "/handle"),
-                HttpMethod.PATCH, new HttpEntity<>(payload, headers), String.class);
+        ResponseEntity<String> again = api.request(HttpMethod.PATCH, "/api/alarms/" + alarmId + "/handle", payload);
         assertEquals(400, again.getStatusCodeValue(), "重复处理应被拒绝");
         assertTrue(again.getBody().contains("已处理"));
 
@@ -435,8 +423,7 @@ class CoolingPlatformFlowTest {
     @Order(16)
     @DisplayName("PM-04 导出 CSV 包含新建设备且带 BOM")
     void shouldExportCsv() {
-        ResponseEntity<byte[]> response = rest.getRestTemplate()
-                .getForEntity("/api/devices/export.csv", byte[].class);
+        ResponseEntity<byte[]> response = api.download("/api/devices/export.csv");
         assertEquals(HttpStatus.OK, response.getStatusCode());
 
         byte[] bytes = response.getBody();

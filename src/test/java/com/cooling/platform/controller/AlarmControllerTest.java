@@ -9,6 +9,7 @@ import com.cooling.platform.vo.AlarmVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -39,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @since 1.0.0
  */
 @WebMvcTest(controllers = {AlarmController.class, AlarmThresholdController.class})
+// 真实鉴权由端到端权限测试覆盖；这里只验证 Controller 协议契约。
+@AutoConfigureMockMvc(addFilters = false)
 @Import(JacksonConfig.class)
 @DisplayName("告警管理接口")
 class AlarmControllerTest {
@@ -128,7 +131,7 @@ class AlarmControllerTest {
     void shouldHandleAlarm() throws Exception {
         mockMvc.perform(patch("/api/alarms/1/handle")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"handler\":\"张工\",\"measure\":\"已调高负载并清洗冷凝器\"}"))
+                        .content("{\"measure\":\"已调高负载并清洗冷凝器\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
@@ -136,15 +139,15 @@ class AlarmControllerTest {
     }
 
     @Test
-    @DisplayName("AM-04 处理人与措施均必填")
-    void shouldRejectEmptyHandler() throws Exception {
+    @DisplayName("AM-04 处理措施必填，处理人由会话确定")
+    void shouldRejectEmptyMeasure() throws Exception {
         mockMvc.perform(patch("/api/alarms/1/handle")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"handler\":\"\",\"measure\":\"\"}"))
+                        .content("{\"measure\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value(
-                        org.hamcrest.Matchers.containsString("处理人")));
+                        org.hamcrest.Matchers.containsString("处理措施")));
     }
 
     @Test
@@ -155,7 +158,7 @@ class AlarmControllerTest {
 
         mockMvc.perform(patch("/api/alarms/1/handle")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"handler\":\"张工\",\"measure\":\"重复处理\"}"))
+                        .content("{\"measure\":\"重复处理\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(
                         org.hamcrest.Matchers.containsString("已处理")));
@@ -168,7 +171,7 @@ class AlarmControllerTest {
 
         mockMvc.perform(patch("/api/alarms/99/handle")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"handler\":\"张工\",\"measure\":\"处理\"}"))
+                        .content("{\"measure\":\"处理\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
     }

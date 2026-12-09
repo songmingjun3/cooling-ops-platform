@@ -26,6 +26,9 @@ public class Alarm {
     /** 设备编号。 */
     private String deviceId;
 
+    /** 触发时的设备创建者快照，不因设备删除而改变。 */
+    private Long deviceCreatorUserId;
+
     /** 设备名称快照。 */
     private String deviceName;
 

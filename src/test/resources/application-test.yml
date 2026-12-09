@@ -8,12 +8,6 @@ spring:
       # SQLite 单写者模型，连接池固定为 1，避免写锁冲突
       maximum-pool-size: 1
       connection-init-sql: PRAGMA foreign_keys = ON
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/data.sql
-
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
   type-handlers-package: com.cooling.platform.config.typehandler

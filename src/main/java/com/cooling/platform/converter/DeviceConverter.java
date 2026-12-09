@@ -14,6 +14,7 @@ import com.cooling.platform.entity.Pump;
 import com.cooling.platform.entity.Sensor;
 import com.cooling.platform.entity.SensorData;
 import com.cooling.platform.factory.DeviceFactory;
+import com.cooling.platform.service.BusinessAccess;
 import com.cooling.platform.vo.DeviceDetailVO;
 import com.cooling.platform.vo.DeviceVO;
 import com.cooling.platform.vo.SensorVO;
@@ -74,6 +75,7 @@ public class DeviceConverter {
         DeviceType type = parseType(po);
         Device device = deviceFactory.create(type);
         device.setDeviceId(po.getDeviceId());
+        device.setCreatedByUserId(po.getCreatedByUserId());
         device.setDeviceName(po.getDeviceName());
         device.setManufacturer(po.getManufacturer());
         device.setModel(po.getModel());
@@ -95,6 +97,7 @@ public class DeviceConverter {
     public DevicePO toPO(Device device) {
         DevicePO po = new DevicePO();
         po.setDeviceId(device.getDeviceId());
+        po.setCreatedByUserId(device.getCreatedByUserId());
         po.setDeviceType(device.getDeviceType().name());
         po.setDeviceName(device.getDeviceName());
         po.setManufacturer(device.getManufacturer());
@@ -220,6 +223,7 @@ public class DeviceConverter {
 
     private void fillCommon(DeviceVO vo, Device device) {
         vo.setDeviceId(device.getDeviceId());
+        vo.setCanManage(BusinessAccess.canManage(device.getCreatedByUserId()));
         vo.setDeviceName(device.getDeviceName());
         vo.setDeviceType(device.getDeviceType().name());
         vo.setDeviceTypeLabel(device.getDeviceType().getLabel());

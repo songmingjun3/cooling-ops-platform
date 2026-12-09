@@ -13,6 +13,7 @@
     var state = {
         deviceType: 'CHILLER'
     };
+    var loadSeq = 0;
 
     function statusBadge(status, label) {
         return '<span class="badge badge-' + escapeHtml(status) + '">' + escapeHtml(label || status) + '</span>';
@@ -33,13 +34,13 @@
                     + '</div>';
             }).join('');
             var actions = '';
-            if (d.status === 'RUNNING') {
+            if (d.canManage === true && d.status === 'RUNNING') {
                 actions = '<button class="btn btn-sm btn-danger" data-mact="stop" data-id="'
                     + escapeHtml(d.deviceId) + '">停机</button>';
-            } else if (d.status === 'STOPPED') {
+            } else if (d.canManage === true && d.status === 'STOPPED') {
                 actions = '<button class="btn btn-sm btn-primary" data-mact="start" data-id="'
                     + escapeHtml(d.deviceId) + '">启动</button>';
-            } else {
+            } else if (d.canManage === true) {
                 actions = '<span class="hint">当前状态不允许启停</span>';
             }
             return '<div class="mon-card">'
@@ -61,14 +62,19 @@
     function load() {
         App.$('monitorTitle').textContent = '设备运行状态 · ' + (App.TYPE_LABEL[state.deviceType] || '');
         App.$('monitorCards').innerHTML = '<p class="empty">加载中…</p>';
+        var seq = ++loadSeq;
         request('/api/monitor/devices?deviceType=' + encodeURIComponent(state.deviceType))
             .then(function (list) {
-                renderCards(list);
-                App.markUpdated();
+                if (seq === loadSeq) {
+                    renderCards(list);
+                    App.markUpdated();
+                }
             })
             .catch(function (err) {
-                App.$('monitorCards').innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
-                toast(err.message, 'error');
+                if (!err.stale && seq === loadSeq) {
+                    App.$('monitorCards').innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
+                    toast(err.message, 'error');
+                }
             });
     }
 
@@ -86,6 +92,9 @@
     }
 
     function collectOnce() {
+        if (!App.isAdmin()) {
+            return;
+        }
         App.$('btnCollect').disabled = true;
         request('/api/monitor/collect', {method: 'POST'})
             .then(function (result) {
@@ -124,6 +133,10 @@
             changeStatus(target.getAttribute('data-id'), target.getAttribute('data-mact'));
         });
 
+        document.addEventListener('session:cleared', function () {
+            loadSeq++;
+            App.$('monitorCards').textContent = '';
+        });
         document.addEventListener('tab:shown', function (e) {
             if (e.detail === 'monitor') {
                 load();

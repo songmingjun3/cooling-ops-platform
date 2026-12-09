@@ -15,6 +15,8 @@ import com.cooling.platform.factory.DeviceFactory;
 import com.cooling.platform.factory.DeviceIdGenerator;
 import com.cooling.platform.mapper.DeviceMapper;
 import com.cooling.platform.mapper.SensorDataMapper;
+import com.cooling.platform.security.SecurityAudit;
+import com.cooling.platform.service.BusinessAccess;
 import com.cooling.platform.service.DeviceService;
 import com.cooling.platform.vo.DeviceDetailVO;
 import com.cooling.platform.vo.DeviceVO;
@@ -48,6 +50,8 @@ public class DeviceServiceImpl implements DeviceService {
 
     private final SensorDataMapper sensorDataMapper;
 
+    private final SecurityAudit audit;
+
     /**
      * 构造业务实现。
      *
@@ -56,17 +60,20 @@ public class DeviceServiceImpl implements DeviceService {
      * @param deviceConverter   对象转换器
      * @param deviceIdGenerator 编号生成器
      * @param sensorDataMapper  采集数据访问接口（详情页补齐采集时间）
+     * @param audit            安全审计
      */
     public DeviceServiceImpl(DeviceMapper deviceMapper,
                              DeviceFactory deviceFactory,
                              DeviceConverter deviceConverter,
                              DeviceIdGenerator deviceIdGenerator,
-                             SensorDataMapper sensorDataMapper) {
+                             SensorDataMapper sensorDataMapper,
+                             SecurityAudit audit) {
         this.deviceMapper = deviceMapper;
         this.deviceFactory = deviceFactory;
         this.deviceConverter = deviceConverter;
         this.deviceIdGenerator = deviceIdGenerator;
         this.sensorDataMapper = sensorDataMapper;
+        this.audit = audit;
     }
 
     @Override
@@ -100,7 +107,9 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String create(DeviceCreateDTO dto) {
+        Long actorId = BusinessAccess.requireWriter().getId();
         Device device = deviceFactory.create(dto.getDeviceType());
+        device.setCreatedByUserId(actorId);
         deviceConverter.fillBasic(device, dto);
         device.setDeviceId(deviceIdGenerator.nextId(dto.getDeviceType()));
         // 新设备默认停机，需通过启停接口（MM-03）投入运行
@@ -118,6 +127,7 @@ public class DeviceServiceImpl implements DeviceService {
     @Transactional(rollbackFor = Exception.class)
     public void update(String deviceId, DeviceUpdateDTO dto) {
         Device device = requireDevice(deviceId);
+        BusinessAccess.requireManager(device.getCreatedByUserId());
         deviceConverter.fillBasic(device, dto);
         DevicePO po = deviceConverter.toPO(device);
         int rows = deviceMapper.updateBasicInfo(po);
@@ -130,13 +140,16 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(String deviceId) {
-        requireDevice(deviceId);
+        Device device = requireDevice(deviceId);
+        BusinessAccess.requireManager(device.getCreatedByUserId());
+        deviceId = device.getDeviceId();
         // 先清理采集数据，再删除设备；告警与运行日志作为历史留痕保留
         int sensorRows = deviceMapper.deleteSensorDataByDevice(deviceId);
         int rows = deviceMapper.deleteById(deviceId);
         if (rows == 0) {
             throw new BusinessException(404, "设备不存在或已被删除: " + deviceId);
         }
+        audit.success("DEVICE_DELETE", deviceId);
         log.info("删除设备成功: id={}, 同时清理传感器数据 {} 条", deviceId, sensorRows);
     }
 
@@ -160,6 +173,7 @@ public class DeviceServiceImpl implements DeviceService {
 
     @Override
     public String exportCsv() {
+        BusinessAccess.requireAdmin();
         List<DevicePO> rows = deviceMapper.selectAll();
         String[] header = {"设备编号", "设备名称", "设备类型", "所属区域", "运行状态",
                 "生产厂商", "设备型号", "安装日期", "关键参数"};
@@ -188,7 +202,8 @@ public class DeviceServiceImpl implements DeviceService {
      * @param deviceId 设备编号
      * @return 设备领域对象
      */
-    private Device requireDevice(String deviceId) {        if (deviceId == null || deviceId.trim().isEmpty()) {
+    private Device requireDevice(String deviceId) {
+        if (deviceId == null || deviceId.trim().isEmpty()) {
             throw new BusinessException(400, "设备编号不能为空");
         }
         DevicePO po = deviceMapper.selectById(deviceId.trim());

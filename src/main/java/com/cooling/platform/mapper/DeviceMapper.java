@@ -97,7 +97,7 @@ public interface DeviceMapper {
     List<DevicePO> selectAll();
 
     /**
-     * 查询指定前缀的全部设备编号（用于生成下一个编号）。
+     * 查询指定前缀的已分配设备编号，包括已删除设备的编号。
      *
      * @param prefix 设备类型前缀，如 CH
      * @return 设备编号列表

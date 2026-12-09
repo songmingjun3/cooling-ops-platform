@@ -301,8 +301,10 @@
         request('/api/statistics/trend?' + params.toString())
             .then(drawTrend)
             .catch(function (err) {
-                toast(err.message, 'error');
-                App.$('trendChart').innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
+                if (!err.stale) {
+                    toast(err.message, 'error');
+                    App.$('trendChart').innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
+                }
             });
     }
 
@@ -341,11 +343,16 @@
             }, 180);
         });
 
-        // 默认首页为总览，分析页在首次切进来时再拉数据
-        if (!App.$('tab-analysis').classList.contains('hidden')) {
-            loadStats();
-            fillDeviceSelect();
-        }
+        document.addEventListener('session:cleared', function () {
+            state.devices = [];
+            state.trend = null;
+            state.geometry = null;
+            ['statCards', 'barByType', 'barByStatus', 'barByZone', 'trendDevice', 'trendSensor', 'trendMeta'].forEach(function (id) {
+                App.$(id).textContent = '';
+            });
+            hideTip();
+            App.$('trendChart').innerHTML = '<p class="empty">请选择设备与参数后点击「查看趋势」</p>';
+        });
     }
 
     document.addEventListener('DOMContentLoaded', bind);

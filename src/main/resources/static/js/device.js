@@ -114,7 +114,7 @@
                 App.markUpdated();
             })
             .catch(function (err) {
-                if (seq !== listSeq) {
+                if (err.stale || seq !== listSeq) {
                     return;
                 }
                 tbody.innerHTML = '<tr><td colspan="7" class="empty">' + escapeHtml(err.message) + '</td></tr>';
@@ -139,8 +139,10 @@
                 + '<td>' + escapeHtml(dash(d.keyParameterSummary)) + '</td>'
                 + '<td class="col-actions">'
                 + '<button class="btn btn-sm" data-action="detail" data-id="' + escapeHtml(d.deviceId) + '">详情</button>'
-                + '<button class="btn btn-sm" data-action="edit" data-id="' + escapeHtml(d.deviceId) + '">编辑</button>'
-                + '<button class="btn btn-sm btn-danger" data-action="delete" data-id="' + escapeHtml(d.deviceId) + '">删除</button>'
+                + (d.canManage === true
+                    ? '<button class="btn btn-sm" data-action="edit" data-id="' + escapeHtml(d.deviceId) + '">编辑</button>'
+                        + '<button class="btn btn-sm btn-danger" data-action="delete" data-id="' + escapeHtml(d.deviceId) + '">删除</button>'
+                    : '')
                 + '</td>'
                 + '</tr>';
         }).join('');
@@ -249,6 +251,9 @@
     }
 
     function openCreate() {
+        if (!App.canCreateDevice()) {
+            return;
+        }
         state.editId = null;
         $('formTitle').textContent = '新增设备';
         $('paramBlock').classList.remove('hidden');
@@ -260,6 +265,10 @@
 
     function openEdit(deviceId) {
         request(API + '/' + encodeURIComponent(deviceId)).then(function (detail) {
+            if (detail.canManage !== true) {
+                toast('当前账号不能编辑该设备', 'error');
+                return;
+            }
             state.editId = deviceId;
             $('formTitle').textContent = '编辑设备 ' + detail.deviceId;
             $('paramBlock').classList.add('hidden');
@@ -416,7 +425,7 @@
      * 既保持视觉统一，也便于端到端测试稳定驱动「确定 / 取消」两条分支。
      */
     function removeDevice(deviceId) {
-        App.confirm('确认删除设备 ' + deviceId + ' 吗？删除后该设备的采集数据与告警记录将一并清理，操作不可恢复。', {
+        App.confirm('确认删除设备 ' + deviceId + ' 吗？设备的采集数据将被清理，历史告警和运行日志将保留，操作不可恢复。', {
             title: '删除设备',
             okText: '删除'
         }).then(function (ok) {
@@ -480,6 +489,14 @@
             }
         });
         $('btnCreate').addEventListener('click', openCreate);
+        $('btnExportDevices').addEventListener('click', function (event) {
+            event.preventDefault();
+            if (App.isAdmin()) {
+                App.download(API + '/export.csv', 'devices.csv').catch(function (err) {
+                    toast(err.message, 'error');
+                });
+            }
+        });
         $('fDeviceType').addEventListener('change', function () {
             renderParamFields(this.value);
         });
@@ -488,7 +505,7 @@
         // 表格与分组中的操作按钮（事件委托）
         document.addEventListener('click', function (e) {
             var target = e.target.closest('[data-action]');
-            if (!target) {
+            if (!target || !target.closest('#tab-device') || !App.canUseApp()) {
                 return;
             }
             var action = target.getAttribute('data-action');
@@ -552,10 +569,14 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         bindEvents();
-        // 默认首页是总览，设备数据等切到本页再拉，避免首屏并发过多请求
-        if (!$('tab-device').classList.contains('hidden')) {
-            refresh();
-        }
+        document.addEventListener('session:cleared', function () {
+            listSeq++;
+            state.editId = null;
+            $('deviceTbody').textContent = '';
+            $('zoneView').textContent = '';
+            $('pager').textContent = '';
+            $('detailBody').textContent = '';
+        });
         document.addEventListener('tab:shown', function (e) {
             if (e.detail === 'device') {
                 refresh();

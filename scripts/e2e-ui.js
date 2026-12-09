@@ -16,6 +16,7 @@
  *                           [--browser "C:\...\msedge.exe"]
  *                           [--port 9336] [--verbose]
  *
+ *  设置 COOLING_E2E_USERNAME / COOLING_E2E_PASSWORD 为测试管理员凭据。
  *  被测实例建议单独起一个，避免污染开发数据：
  *    java -jar target/cooling-ops-platform.jar \
  *         --server.port=18082 \
@@ -29,6 +30,7 @@
 
 const { spawn } = require('child_process');
 const fs = require('fs');
+const { randomBytes } = require('crypto');
 const path = require('path');
 
 /* ------------------------------ 参数与环境 ------------------------------ */
@@ -54,6 +56,8 @@ function parseArgs(argv) {
 
 const ARGS = parseArgs(process.argv.slice(2));
 const BASE = ARGS.url || 'http://127.0.0.1:18082';
+const ADMIN_USER = process.env.COOLING_E2E_USERNAME;
+const ADMIN_PASSWORD = process.env.COOLING_E2E_PASSWORD;
 const DEBUG_PORT = Number(ARGS.port || 9336);
 const VIEW = {width: 1500, height: 1050};
 const ARTIFACT_DIR = path.resolve(__dirname, '..', 'target', 'e2e-ui');
@@ -153,9 +157,7 @@ function resolveBrowser() {
 
 async function launchBrowser() {
     const browser = resolveBrowser();
-    const profile = path.join(ARTIFACT_DIR, 'profile');
-    fs.rmSync(profile, {recursive: true, force: true});
-    fs.mkdirSync(profile, {recursive: true});
+    const profile = fs.mkdtempSync(path.join(ARTIFACT_DIR, 'profile-'));
 
     const child = spawn(browser, [
         '--headless=new',
@@ -242,11 +244,14 @@ true;
 /* ------------------------------ 主流程 ------------------------------ */
 
 async function main() {
+    if (!ADMIN_USER || !ADMIN_PASSWORD) {
+        throw new Error('请设置 COOLING_E2E_USERNAME 和 COOLING_E2E_PASSWORD（使用独立的测试实例）。');
+    }
     fs.mkdirSync(ARTIFACT_DIR, {recursive: true});
 
     // 先确认被测实例可用，避免把「服务没起」误报成一堆界面缺陷
     try {
-        const probe = await fetch(BASE + '/api/statistics/overview');
+        const probe = await fetch(BASE + '/');
         if (!probe.ok) {
             throw new Error('HTTP ' + probe.status);
         }
@@ -277,7 +282,7 @@ async function main() {
     });
 
     let currentCheck = '启动';
-    const js = async (expression) => {
+    const js = async (expression, sensitive = false) => {
         const res = await cdp.send('Runtime.evaluate', {
             expression,
             awaitPromise: true,
@@ -286,7 +291,7 @@ async function main() {
         if (res.exceptionDetails) {
             const d = res.exceptionDetails;
             throw new Error('页面脚本异常：' + d.text + ' ' +
-                ((d.exception || {}).description || '') + '\n表达式：' + expression.slice(0, 200));
+                ((d.exception || {}).description || '') + (sensitive ? '' : '\n表达式：' + expression.slice(0, 200)));
         }
         return res.result.value;
     };
@@ -334,10 +339,20 @@ async function main() {
         await cdp.send('Page.navigate', {url: BASE + '/'});
         await waitFor('document.readyState === "complete"', 15000);
         await js(PAGE_TOOLKIT);
+        section('认证与角色');
+        const initialLogin = await waitFor('__t.visible("#loginView") && __t.hidden("#appShell") && !__t.q("#btnLogin").disabled', 8000);
+        record('AUTH1 未登录仅显示登录表单', initialLogin === true);
+        await js(`__t.setVal("#loginUsername", ${JSON.stringify(ADMIN_USER)})`);
+        await js(`__t.setVal("#loginPassword", ${JSON.stringify(ADMIN_PASSWORD)})`, true);
+        await js('__t.click("#btnLogin")');
+        const signedIn = await waitFor('__t.visible("#appShell") && __t.q("#signedInRole").dataset.role === "ADMIN"', 8000);
+        if (!record('AUTH2 管理员登录并进入系统', signedIn === true)) {
+            throw new Error('登录失败或需要先修改临时密码');
+        }
         await waitFor('__t.count("#kpiRow .kpi") === 6', 8000);
 
-        // 基线数据：整库设备数，作为后续增删的对照
-        const baseline = await (await fetch(BASE + '/api/devices?pageSize=1')).json();
+        // 基线数据：从已登录的浏览器会话取回台账总数。
+        const baseline = await js('fetch("/api/devices?pageSize=1").then(function (r) { return r.json(); })');
         const baseTotal = baseline.data.total;
 
         /* ==================== A. 启动与导航 ==================== */
@@ -361,8 +376,8 @@ async function main() {
             (await js('__t.text("#pageTitle")')) === '运行总览',
             await js('__t.text("#pageTitle")'));
 
-        record('A3 侧栏五个功能入口齐全',
-            (await js('__t.count(".tabs .tab")')) === 5,
+        record('A3 侧栏显示五个业务入口及用户管理',
+            (await js('__t.count(".tabs .tab")')) === 6,
             await js('__t.count(".tabs .tab")') + ' 个');
 
         record('A4 功能页不再重复展示设备概况',
@@ -374,7 +389,7 @@ async function main() {
 
         let tabOk = true;
         const tabDetail = [];
-        for (const name of ['device', 'monitor', 'alarm', 'analysis', 'dashboard']) {
+        for (const name of ['device', 'monitor', 'alarm', 'analysis', 'users', 'dashboard']) {
             await openTab(name);
             const onlyOne = await js(
                 `__t.qa('.tab-panel').filter(function (p) { return !p.classList.contains('hidden'); }).length === 1`
@@ -385,7 +400,7 @@ async function main() {
                 tabDetail.push(name);
             }
         }
-        record('A6 五个页签切换后仅显示对应面板', tabOk, tabDetail.length ? '异常：' + tabDetail.join(',') : '逐页校验通过');
+        record('A6 页签切换后仅显示对应面板', tabOk, tabDetail.length ? '异常：' + tabDetail.join(',') : '逐页校验通过');
 
         /* ==================== B. 运行总览大屏 ==================== */
         section('B 运行总览大屏');
@@ -756,10 +771,10 @@ async function main() {
         await js('__t.click("#alarmTbody [data-alarm-handle]")');
         await waitFor('__t.visible("#handleModal")');
         await js('__t.click("#btnSubmitHandle")');
-        const requireHandler = await waitFor('__t.toast().indexOf("均为必填") >= 0', 3000);
+        const requireHandler = await waitFor('__t.toast().indexOf("处理措施") >= 0', 3000);
         record('E5 处理告警缺少必填项时拦截', requireHandler === true, await js('__t.toast()'));
 
-        await js('__t.setVal("#hHandler", "E2E值班员")');
+
         await js('__t.setVal("#hMeasure", "E2E自动化：复测并调整运行参数")');
         await js('__t.click("#btnSubmitHandle")');
         const handled = await waitFor('__t.toast().indexOf("告警已处理") >= 0', 8000);
@@ -893,7 +908,7 @@ async function main() {
             };
         })()`);
         record('H2 430px 宽度下导航改为图标上文字下',
-            narrow.direction === 'column' && narrow.tabsVisible === 5,
+            narrow.direction === 'column' && narrow.tabsVisible === 6,
             narrow.direction + ' / ' + narrow.tabsVisible + ' 个入口');
         record('H3 430px 宽度下 KPI 两列排布',
             narrow.kpiCols === 2, narrow.kpiCols + ' 列');
@@ -908,6 +923,47 @@ async function main() {
         await sleep(400);
 
         await shot('final-dashboard');
+
+        /* ==================== I. 账号开通与只读角色 ==================== */
+        section('I 账号开通与只读角色');
+        const suffix = randomBytes(5).toString('hex');
+        const viewerName = 'ui-viewer-' + suffix;
+        const temporaryPassword = randomBytes(18).toString('base64url');
+        const newPassword = randomBytes(18).toString('base64url');
+        await openTab('users');
+        await js('__t.click("#btnCreateUser")');
+        await waitFor('__t.visible("#userFormModal")');
+        await js(`__t.setVal("#uUsername", ${JSON.stringify(viewerName)})`);
+        await js('__t.setVal("#uDisplayName", "界面测试普通人员")');
+        await js('__t.setVal("#uRole", "VIEWER")');
+        await js(`__t.setVal("#uTemporaryPassword", ${JSON.stringify(temporaryPassword)})`, true);
+        await js('__t.click("#btnSaveUser")');
+        const createdUser = await waitFor(`__t.hasText("#usersTbody", ${JSON.stringify(viewerName)})`);
+        if (!record('I1 管理员可创建普通人员账号', createdUser === true)) {
+            throw new Error('测试账号创建失败');
+        }
+        await js('__t.click("#btnLogout")');
+        const signedOut = await waitFor('__t.visible("#loginView") && __t.hidden("#appShell")');
+        record('I2 退出后回到登录页', signedOut === true);
+        await js(`__t.setVal("#loginUsername", ${JSON.stringify(viewerName)})`);
+        await js(`__t.setVal("#loginPassword", ${JSON.stringify(temporaryPassword)})`, true);
+        await js('__t.click("#btnLogin")');
+        const required = await waitFor('__t.visible("#passwordView") && __t.hidden("#appShell")');
+        record('I3 临时密码登录后必须先改密', required === true);
+        await js(`__t.setVal("#currentPassword", ${JSON.stringify(temporaryPassword)})`, true);
+        await js(`__t.setVal("#newPassword", ${JSON.stringify(newPassword)})`, true);
+        await js(`__t.setVal("#confirmPassword", ${JSON.stringify(newPassword)})`, true);
+        await js('__t.click("#btnSavePassword")');
+        await waitFor('__t.visible("#loginView") && __t.hasText("#loginStatus", "密码已修改")');
+        await js(`__t.setVal("#loginUsername", ${JSON.stringify(viewerName)})`);
+        await js(`__t.setVal("#loginPassword", ${JSON.stringify(newPassword)})`, true);
+        await js('__t.click("#btnLogin")');
+        const viewer = await waitFor('__t.visible("#appShell") && __t.q("#signedInRole").dataset.role === "VIEWER"');
+        await openTab('device');
+        const deviceList = await js('fetch("/api/devices?pageSize=1").then(function (r) { return r.json(); })');
+        record('I4 普通人员能查看台账，但无写入、导出或用户管理入口', viewer === true
+            && deviceList.code === 0 && deviceList.data.total > 0
+            && await js('__t.hidden("#btnCreate") && __t.hidden("#btnExportDevices") && __t.hidden(\'[data-tab="users"]\')'));
     } catch (err) {
         record('执行过程未抛异常', false, err.message);
         const file = await shot('failure');
@@ -915,8 +971,12 @@ async function main() {
             console.log('  失败现场截图：' + file);
         }
     } finally {
+        // Ask Chromium to exit cleanly before killing the launcher; Windows may leave its helper processes behind.
+        await Promise.race([cdp.send('Browser.close').catch(() => {}), sleep(1200)]);
         cdp.close();
-        child.kill();
+        if (child.exitCode === null) {
+            child.kill();
+        }
     }
 
     /* ------------------------------ 汇总 ------------------------------ */

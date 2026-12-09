@@ -487,6 +487,7 @@ h1, h2, h3, h4 {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="date"],
 input[type="number"],
 select {
@@ -2053,6 +2054,139 @@ select {
 }
 
 /* =====================================================================
+   账号入口与当前身份
+   ===================================================================== */
+
+.auth-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: clamp(16px, 6vw, 56px);
+    background:
+        radial-gradient(ellipse at 18% 0%, rgba(42, 126, 240, .38), transparent 64%),
+        radial-gradient(ellipse at 88% 100%, rgba(15, 168, 155, .31), transparent 56%),
+        linear-gradient(160deg, var(--sidebar-bg-a), var(--sidebar-bg-b));
+}
+
+.auth-card {
+    width: min(100%, 440px);
+    padding: clamp(20px, 5vw, 36px);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+}
+
+.auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    color: var(--primary-dark);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.auth-brand small {
+    display: block;
+    font-size: 10px;
+    color: var(--text-mid);
+    letter-spacing: 1.6px;
+}
+
+.auth-card h1 {
+    font-size: clamp(22px, 6vw, 28px);
+}
+
+.auth-description {
+    margin: 6px 0 22px;
+    color: var(--text-mid);
+}
+
+.auth-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+}
+
+.auth-form .field {
+    min-width: 0;
+}
+
+.auth-form input,
+.auth-form .btn {
+    height: 44px;
+    font-size: 16px;
+}
+
+.auth-form label {
+    color: var(--text-mid);
+    font-size: 13px;
+}
+
+.auth-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.auth-actions .btn {
+    flex: 1 1 130px;
+    font-size: 14px;
+}
+
+.btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.form-error {
+    margin: 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--danger);
+    border-radius: 5px;
+    background: #fdefef;
+    color: #9d272c;
+    overflow-wrap: anywhere;
+}
+
+.modal-body .form-error {
+    margin-top: 12px;
+}
+
+.header-right,
+.account-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.account-identity {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.35;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.account-identity strong {
+    font-size: 13px;
+}
+
+.account-role {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+/* =====================================================================
    响应式
    ===================================================================== */
 
@@ -2176,7 +2310,7 @@ select {
 
     /*
      * 窄屏改为「图标在上、文字在下」的两行导航：
-     * 四个入口平分宽度，告警角标挂在图标右上角，不与文字重叠。
+     * 当前角色可见的入口平分宽度，告警角标挂在图标右上角。
      */
     .tab {
         position: relative;
@@ -2251,6 +2385,19 @@ select {
 
     .page-title h1 {
         font-size: 17px;
+    }
+
+    .header-right {
+        width: 100%;
+    }
+
+    .account-bar {
+        order: -1;
+        width: 100%;
+    }
+
+    .account-bar .btn {
+        min-height: 38px;
     }
 
     .container {

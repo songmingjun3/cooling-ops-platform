@@ -29,10 +29,10 @@
     <!-- ================= 新增 ================= -->
     <insert id="insert" parameterType="com.cooling.platform.entity.DevicePO">
         INSERT INTO device (device_id, device_type, device_name, manufacturer, model,
-                            install_date, status, zone, params, create_time, update_time)
+                            install_date, status, zone, params, create_time, update_time, created_by_user_id)
         VALUES (#{deviceId}, #{deviceType}, #{deviceName}, #{manufacturer}, #{model},
                 #{installDate}, #{status}, #{zone}, #{params},
-                datetime('now', 'localtime'), datetime('now', 'localtime'))
+                datetime('now', 'localtime'), datetime('now', 'localtime'), #{createdByUserId,jdbcType=BIGINT})
     </insert>
 
     <!-- ================= 修改基本信息 ================= -->
@@ -71,14 +71,14 @@
     <!-- ================= 查询 ================= -->
     <select id="selectById" resultType="com.cooling.platform.entity.DevicePO">
         SELECT device_id, device_type, device_name, manufacturer, model, install_date,
-               status, zone, params, create_time, update_time
+               status, zone, params, create_time, update_time, created_by_user_id
         FROM device
         WHERE device_id = #{deviceId}
     </select>
 
     <select id="selectByCondition" resultType="com.cooling.platform.entity.DevicePO">
         SELECT device_id, device_type, device_name, manufacturer, model, install_date,
-               status, zone, params, create_time, update_time
+               status, zone, params, create_time, update_time, created_by_user_id
         FROM device
         <include refid="conditionWhere"/>
         ORDER BY device_id
@@ -93,14 +93,14 @@
 
     <select id="selectAll" resultType="com.cooling.platform.entity.DevicePO">
         SELECT device_id, device_type, device_name, manufacturer, model, install_date,
-               status, zone, params, create_time, update_time
+               status, zone, params, create_time, update_time, created_by_user_id
         FROM device
         ORDER BY zone, device_id
     </select>
 
     <select id="selectIdsByPrefix" resultType="string">
         SELECT device_id
-        FROM device
+        FROM issued_device_id
         WHERE device_id LIKE #{prefix} || '-%'
     </select>
 

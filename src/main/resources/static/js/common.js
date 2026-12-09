@@ -55,7 +55,7 @@
 
     function toast(message, type) {
         var el = $('toast');
-        if (!el) {
+        if (!el || !message) {
             return;
         }
         el.textContent = message;
@@ -69,27 +69,166 @@
         }, 2600);
     }
 
-    /**
-     * 统一请求封装：解析 Result 结构，code 非 0 时抛出业务提示。
-     * 后端异常响应同时设置 HTTP 状态码，因此这里先尝试解析响应体，
-     * 解析得到 message 就优先展示中文提示，避免只看到 HTTP 代号。
-     */
-    function request(url, options) {
-        var opts = options || {};
-        opts.headers = Object.assign({'Content-Type': 'application/json'}, opts.headers || {});
-        return fetch(url, opts).then(function (resp) {
-            return resp.json().catch(function () {
-                return null;
-            }).then(function (body) {
-                if (body && body.code === 0) {
-                    return body.data;
-                }
-                if (body && body.message) {
-                    throw new Error(body.message);
-                }
-                throw new Error('请求失败：HTTP ' + resp.status);
+    var AUTH = '/api/auth/';
+    var currentUser = null;
+    var sessionVersion = 0;
+    var csrfPromise = null;
+    var ROLE_LABEL = {ADMIN: '管理员', OPERATOR: '操作人员', VIEWER: '普通人员'};
+
+    function getUser() {
+        return currentUser;
+    }
+
+    function canUseApp() {
+        return !!(currentUser && currentUser.enabled && !currentUser.mustChangePassword);
+    }
+
+    function isAdmin() {
+        return canUseApp() && currentUser.role === 'ADMIN';
+    }
+
+    function canCreateDevice() {
+        return canUseApp() && (currentUser.role === 'ADMIN' || currentUser.role === 'OPERATOR');
+    }
+
+    function setUser(user) {
+        currentUser = user;
+        sessionVersion++;
+        csrfPromise = null;
+        if (!user) {
+            $('appShell').classList.add('hidden');
+            if (!$('confirmModal').classList.contains('hidden')) {
+                $('confirmCancel').click();
+            }
+            document.querySelectorAll('.modal:not(.hidden)').forEach(closeModal);
+            document.querySelectorAll('.tab-panel').forEach(function (panel) {
+                panel.classList.add('hidden');
             });
+            $('navAlarmBadge').classList.add('hidden');
+            $('dataUpdated').textContent = '数据加载中…';
+            clearTimeout(toastTimer);
+            toastTimer = null;
+            $('toast').className = 'toast hidden';
+            $('toast').textContent = '';
+            // 不跨会话保留账号相关的 DOM、密码输入与模块缓存。
+            document.dispatchEvent(new CustomEvent('session:cleared'));
+        }
+        document.querySelectorAll('[data-admin-only]').forEach(function (el) {
+            el.classList.toggle('hidden', !isAdmin());
         });
+        document.querySelectorAll('[data-device-create]').forEach(function (el) {
+            el.classList.toggle('hidden', !canCreateDevice());
+        });
+    }
+
+    function staleRequest() {
+        var err = new Error('');
+        err.stale = true;
+        return err;
+    }
+
+    function checkSession(version) {
+        if (version !== sessionVersion) {
+            throw staleRequest();
+        }
+    }
+
+    /** 统一处理 Result、文件响应、会话失效和服务端权限错误。 */
+    async function send(url, opts, version, binary) {
+        checkSession(version);
+        var resp;
+        try {
+            resp = await fetch(url, Object.assign({}, opts, {
+                credentials: 'same-origin', mode: 'same-origin', cache: 'no-store'
+            }));
+        } catch (err) {
+            checkSession(version);
+            throw new Error('无法连接服务器，请检查网络后重试');
+        }
+        checkSession(version);
+        if (resp.ok && binary) {
+            var blob = await resp.blob();
+            checkSession(version);
+            return {blob: blob, disposition: resp.headers.get('Content-Disposition') || ''};
+        }
+        var body = await resp.json().catch(function () { return null; });
+        checkSession(version);
+        if (resp.ok && body && body.code === 0) {
+            return body.data;
+        }
+        var status = resp.ok && body ? Number(body.code) : resp.status;
+        if (status === 401 && currentUser && url !== AUTH + 'login') {
+            document.dispatchEvent(new CustomEvent('session:expired'));
+            throw staleRequest();
+        }
+        var fallback = status === 403 ? '没有权限执行该操作' : '请求失败：HTTP ' + resp.status;
+        var error = new Error(body && body.message ? body.message : fallback);
+        error.status = status;
+        throw error;
+    }
+
+    function getCsrf() {
+        if (!csrfPromise) {
+            var pending = send(AUTH + 'csrf', {}, sessionVersion, false).then(function (data) {
+                if (!data || !data.headerName || !data.token) {
+                    throw new Error('无法获取安全令牌，请重试');
+                }
+                return data;
+            }).catch(function (err) {
+                if (csrfPromise === pending) {
+                    csrfPromise = null;
+                }
+                throw err;
+            });
+            csrfPromise = pending;
+        }
+        return csrfPromise;
+    }
+
+    async function request(url, options, binary) {
+        var version = sessionVersion;
+        if (!url.startsWith(AUTH) && !canUseApp()) {
+            throw staleRequest();
+        }
+        var opts = Object.assign({}, options);
+        opts.headers = new Headers(opts.headers);
+        if (opts.body) {
+            opts.headers.set('Content-Type', 'application/json');
+        }
+        var method = (opts.method || 'GET').toUpperCase();
+        var csrf = null;
+        try {
+            if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+                csrf = getCsrf();
+                var token = await csrf;
+                opts.headers.set(token.headerName, token.token);
+            }
+            return await send(url, opts, version, binary);
+        } catch (err) {
+            // 不自动重放写操作；令牌可能失效，下次操作重新取令牌。
+            if (err.status === 403 && csrf && csrfPromise === csrf) {
+                csrfPromise = null;
+            }
+            throw err;
+        }
+    }
+
+    async function download(url, fallbackName) {
+        var file = await request(url, {}, true);
+        var match = /filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(file.disposition);
+        var objectUrl = URL.createObjectURL(file.blob);
+        var link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = match ? (match[1] || match[2]) : fallbackName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
+    }
+
+    function formMessage(id, message) {
+        $(id).textContent = message || '';
+        $(id).classList.toggle('hidden', !message);
     }
 
     /**
@@ -213,6 +352,9 @@
      * 新增/删除设备、启停、采集、处理告警后都应调用，避免各页面数据不同步。
      */
     function notifyChange() {
+        if (!canUseApp()) {
+            return;
+        }
         markUpdated();
         refreshAlarmBadge();
         document.dispatchEvent(new CustomEvent('data:changed'));
@@ -227,18 +369,28 @@
         toast: toast,
         confirm: confirmDialog,
         request: request,
+        download: download,
+        getCsrf: getCsrf,
+        getUser: getUser,
+        setUser: setUser,
+        canUseApp: canUseApp,
+        isAdmin: isAdmin,
+        canCreateDevice: canCreateDevice,
+        closeModal: closeModal,
+        formMessage: formMessage,
         refreshAlarmBadge: refreshAlarmBadge,
         notifyChange: notifyChange,
         SENSOR_OPTIONS: SENSOR_OPTIONS,
         TYPE_LABEL: TYPE_LABEL,
-        STATUS_LABEL: STATUS_LABEL
+        STATUS_LABEL: STATUS_LABEL,
+        ROLE_LABEL: ROLE_LABEL
     };
 
     /* ---------------- 页签切换 ---------------- */
 
     /** 记住上次浏览的页签，刷新后回到原位置 */
     var TAB_STORAGE_KEY = 'cooling.activeTab';
-    var TAB_NAMES = ['dashboard', 'device', 'monitor', 'alarm', 'analysis'];
+    var TAB_NAMES = ['dashboard', 'device', 'monitor', 'alarm', 'analysis', 'users'];
 
     /**
      * 从地址栏读取页签，支持把某个页面作为链接直接分享。
@@ -257,12 +409,17 @@
      * @param {HTMLElement} tab 目标页签按钮
      */
     function activateTab(tab) {
-        if (!tab) {
+        if (!tab || !canUseApp() || tab.classList.contains('hidden')) {
             return;
         }
         var tabs = document.querySelectorAll('.tab');
         Array.prototype.forEach.call(tabs, function (item) {
             item.classList.toggle('active', item === tab);
+            if (item === tab) {
+                item.setAttribute('aria-current', 'page');
+            } else {
+                item.removeAttribute('aria-current');
+            }
         });
 
         var name = tab.getAttribute('data-tab');
@@ -295,10 +452,34 @@
      * @param {string} name 页签名
      */
     function showTab(name) {
-        activateTab(document.querySelector('.tab[data-tab="' + name + '"]'));
+        if (TAB_NAMES.includes(name)) {
+            activateTab(document.querySelector('.tab[data-tab="' + name + '"]'));
+        }
+    }
+
+    /** 认证完成且无需改密后，才会恢复页签并请求业务数据。 */
+    function loadApp() {
+        var saved = tabFromUrl();
+        if (!saved) {
+            try {
+                saved = window.localStorage.getItem(TAB_STORAGE_KEY);
+            } catch (err) {
+                saved = null;
+            }
+        }
+        if (!TAB_NAMES.includes(saved) || (saved === 'users' && !isAdmin())) {
+            saved = 'dashboard';
+        }
+        showTab(saved);
+        refreshAlarmBadge();
     }
 
     /* ---------------- 全局弹窗行为 ---------------- */
+
+    function closeModal(modal) {
+        modal.classList.add('hidden');
+        modal.dispatchEvent(new CustomEvent('modal:closed'));
+    }
 
     /**
      * 弹窗关闭：遮罩点击与带 [data-close] 的按钮统一定义在公共层，
@@ -313,14 +494,14 @@
                 }
                 var modal = $(id);
                 if (modal) {
-                    modal.classList.add('hidden');
+                    closeModal(modal);
                 }
             });
         });
         Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (modal) {
             modal.addEventListener('click', function (e) {
                 if (e.target === modal && modal.id !== 'confirmModal') {
-                    modal.classList.add('hidden');
+                    closeModal(modal);
                 }
             });
         });
@@ -335,34 +516,8 @@
         });
 
         bindModals();
-
-        /*
-         * 恢复上次页签放在下一个宏任务执行：
-         * 各模块是在自己的 DOMContentLoaded 回调里注册 tab:shown 监听的，
-         * 若此处同步广播，事件会无人接收，页面数据就不会加载。
-         */
-        setTimeout(function () {
-            var saved = tabFromUrl();
-            if (!saved) {
-                try {
-                    saved = window.localStorage.getItem(TAB_STORAGE_KEY);
-                } catch (err) {
-                    saved = null;
-                }
-            }
-            if (TAB_NAMES.indexOf(saved) < 0) {
-                saved = null;
-            }
-            var target = saved ? document.querySelector('.tab[data-tab="' + saved + '"]') : null;
-            if (target) {
-                activateTab(target);
-            } else {
-                // 没有历史记录时停留在默认的总览页，并把它的数据拉起来
-                document.dispatchEvent(new CustomEvent('tab:shown', {detail: 'dashboard'}));
-            }
-            refreshAlarmBadge();
-        }, 0);
     });
 
     global.App.showTab = showTab;
+    global.App.load = loadApp;
 })(window);
