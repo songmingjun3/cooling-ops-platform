@@ -1,0 +1,27 @@
+[Unit]
+Description=Cooling Ops Platform (数据中心冷却系统智能运维平台)
+Documentation=https://github.com/songmingjun3/cooling-ops-platform
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cooling
+Group=cooling
+WorkingDirectory=/var/lib/cooling-ops
+EnvironmentFile=/etc/cooling-ops/cooling-ops.env
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/cooling-ops/app.jar
+SuccessExitStatus=143
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+# 加固：最小权限运行
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/cooling-ops /var/log/cooling-ops
+
+[Install]
+WantedBy=multi-user.target
